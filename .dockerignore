@@ -17,3 +17,8 @@ CTFd/uploads/**/*
 **/__pycache__
 .venv*
 venv*
+.env*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.partial

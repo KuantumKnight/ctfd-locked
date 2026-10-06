@@ -1,0 +1,4 @@
+{
+  "web-example": {"image": "ctfd-locked-web:dev", "port": 8080, "protocol": "web"},
+  "tcp-example": {"image": "ctfd-locked-tcp:dev", "port": 9000, "protocol": "tcp"}
+}

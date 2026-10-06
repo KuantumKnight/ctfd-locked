@@ -1,0 +1,11 @@
+{% extends "admin/challenges/update.html" %}
+{% block type %}<input type="hidden" name="type" value="locked">{% endblock %}
+{% block connection_info %}
+<div class="form-group">
+  <label for="locked-manifest">Content manifest · revision {{ challenge.revision }}</label>
+  <textarea class="form-control" id="locked-manifest" name="manifest" rows="5">{{ challenge.manifest | tojson }}</textarea>
+  <small class="form-text text-muted">Assigned content is frozen. Publishing a revision replaces active content and stops existing instances; historical flags remain recognizable as evidence.</small>
+  <button class="btn btn-outline-warning mt-2" type="button" id="locked-publish-revision" data-challenge="{{ challenge.id }}">Publish new revision</button>
+  <p id="locked-revision-result" role="status"></p>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "admin/challenges/create.html" %}
+{% block type %}<input type="hidden" name="type" value="locked">{% endblock %}
+{% block attribution %}
+<div class="form-group">
+  <label for="locked-manifest">Team-specific content manifest</label>
+  <textarea class="form-control" id="locked-manifest" name="manifest" rows="5">{"generator":"forensic-v1"}</textarea>
+  <small class="form-text text-muted">For an instance use {"template":"web-example","protocol":"web"} or {"template":"tcp-example","protocol":"tcp"}. Flags are issued automatically. Do not add shared static flags.</small>
+</div>
+{% endblock %}

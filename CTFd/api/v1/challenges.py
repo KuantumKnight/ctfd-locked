@@ -2,7 +2,7 @@ import math
 from datetime import datetime, timedelta
 from typing import List  # noqa: I001
 
-from flask import abort, render_template, request, session, url_for
+from flask import abort, current_app, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
 from sqlalchemy.sql import and_
 
@@ -75,6 +75,14 @@ from CTFd.utils.user import (
     get_ip,
     is_admin,
 )
+
+
+def _submission_log_value(data):
+    # Locked flags must never enter upstream plaintext submission logs.
+    if "locked" in current_app.extensions:
+        return b"[redacted]"
+    return data.get("submission", "").encode("utf-8")
+
 
 challenges_namespace = Namespace(
     "challenges", description="Endpoint to retrieve Challenges"
@@ -727,6 +735,13 @@ class ChallengeAttempt(Resource):
             else:
                 abort(403)
 
+        if "locked" in current_app.extensions:
+            from CTFd.plugins.locked.hooks import prepare_submission
+
+            restricted = prepare_submission(user, team)
+            if restricted:
+                return restricted
+
         chal_class = get_chal_class(challenge.type)
 
         # Anti-bruteforce / submitting Flags too quickly
@@ -842,7 +857,7 @@ class ChallengeAttempt(Resource):
                     "submissions",
                     "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [TOO FAST]",
                     name=user.name,
-                    submission=request_data.get("submission", "").encode("utf-8"),
+                    submission=_submission_log_value(request_data),
                     challenge_id=challenge_id,
                     kpm=kpm,
                 )
@@ -895,9 +910,7 @@ class ChallengeAttempt(Resource):
                                 "submissions",
                                 "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [ALREADY SOLVED]",
                                 name=user.name,
-                                submission=request_data.get("submission", "").encode(
-                                    "utf-8"
-                                ),
+                                submission=_submission_log_value(request_data),
                                 challenge_id=challenge_id,
                                 kpm=kpm,
                             )
@@ -917,7 +930,7 @@ class ChallengeAttempt(Resource):
                         "submissions",
                         "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [CORRECT]",
                         name=user.name,
-                        submission=request_data.get("submission", "").encode("utf-8"),
+                        submission=_submission_log_value(request_data),
                         challenge_id=challenge_id,
                         kpm=kpm,
                     )
@@ -938,7 +951,7 @@ class ChallengeAttempt(Resource):
                         "submissions",
                         "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [PARTIAL]",
                         name=user.name,
-                        submission=request_data.get("submission", "").encode("utf-8"),
+                        submission=_submission_log_value(request_data),
                         challenge_id=challenge_id,
                         kpm=kpm,
                     )
@@ -959,7 +972,7 @@ class ChallengeAttempt(Resource):
                         "submissions",
                         "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [WRONG]",
                         name=user.name,
-                        submission=request_data.get("submission", "").encode("utf-8"),
+                        submission=_submission_log_value(request_data),
                         challenge_id=challenge_id,
                         kpm=kpm,
                     )
@@ -1023,7 +1036,7 @@ class ChallengeAttempt(Resource):
                     "submissions",
                     "[{date}] {name} submitted {submission} on {challenge_id} with kpm {kpm} [ALREADY SOLVED]",
                     name=user.name,
-                    submission=request_data.get("submission", "").encode("utf-8"),
+                    submission=_submission_log_value(request_data),
                     challenge_id=challenge_id,
                     kpm=kpm,
                 )
@@ -1035,6 +1048,11 @@ class ChallengeAttempt(Resource):
                 else:
                     status = response.status
                     message = response.message
+                if challenge.type == "locked" and status == "incorrect":
+                    return {
+                        "success": True,
+                        "data": {"status": "incorrect", "message": message},
+                    }
                 return {
                     "success": True,
                     "data": {

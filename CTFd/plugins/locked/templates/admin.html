@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<div class="container py-4">
+  <h1>Locked monitoring <span id="locked-count" class="badge badge-danger">0</span></h1>
+  <p class="text-muted">Review evidence, manage temporary restrictions, and publish confirmed decisions.</p>
+  <p id="locked-admin-status" role="status" aria-live="polite"></p>
+  <div id="locked-health" class="border rounded p-3 mb-3"></div>
+  <section class="mb-4"><h2 class="h4">Incident queue</h2>
+    <form id="locked-filters" class="form-inline mb-3">
+      <label for="locked-filter-team" class="mr-2">Team ID</label><input id="locked-filter-team" class="form-control mr-3" type="number" min="1">
+      <label for="locked-filter-status" class="mr-2">Status</label><select id="locked-filter-status" class="form-control mr-3"><option value="">All</option><option>open</option><option>investigating</option><option>confirmed</option><option>dismissed</option></select>
+      <button class="btn btn-outline-primary" type="submit">Filter</button>
+    </form>
+    <div id="locked-incidents"></div>
+    <button id="locked-previous" class="btn btn-outline-secondary" type="button" disabled>Previous incidents</button>
+    <button id="locked-next" class="btn btn-outline-secondary" type="button" disabled>Next incidents</button>
+  </section>
+  <section class="mb-4"><h2 class="h4">Activity timeline</h2>
+    <form id="locked-timeline-filter" class="form-inline mb-2">
+      <input id="locked-timeline-team" aria-label="Timeline team ID" class="form-control mr-2" type="number" placeholder="Team ID">
+      <input id="locked-timeline-challenge" aria-label="Timeline challenge ID" class="form-control mr-2" type="number" placeholder="Challenge ID">
+      <button class="btn btn-outline-primary mr-2" type="submit">Load timeline</button>
+      <button id="locked-export" class="btn btn-outline-secondary" type="button">Export displayed evidence</button>
+    </form><pre id="locked-timeline" class="border rounded p-3" style="max-height:400px;overflow:auto"></pre>
+  </section>
+  <section class="mb-4"><h2 class="h4">Decisions and appeals</h2><div id="locked-decisions"></div></section>
+  <section><h2 class="h4">Webhook and monitoring settings</h2>
+    <form id="locked-settings">
+      <label for="locked-webhook">New HTTPS webhook URL (leave blank to keep existing)</label><input id="locked-webhook" class="form-control mb-2" type="url" autocomplete="off">
+      <label for="locked-webhook-format">Message format</label><select id="locked-webhook-format" class="form-control mb-2"><option>generic</option><option>slack</option><option>discord</option></select>
+      <div class="row">
+        {% for key, label, default in [('retention_days','Retention days',30),('timing_window_minutes','Timing window minutes',30),('timing_gap_seconds','Solve gap seconds',60),('timing_challenges','Shared challenge threshold',3)] %}
+        <div class="col-md-3"><label for="locked-{{ key }}">{{ label }}</label><input id="locked-{{ key }}" name="{{ key }}" class="form-control mb-2" type="number" min="1" max="365" value="{{ default }}"></div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary" type="submit">Save settings</button>
+      <button class="btn btn-outline-secondary" id="locked-test-webhook" type="button">Send test notification</button>
+      <button class="btn btn-outline-danger" id="locked-disable-webhook" type="button">Disable webhook</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ url_for('locked.assets', name='admin.js') }}" defer></script>{% endblock %}

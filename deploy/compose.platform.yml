@@ -1,0 +1,67 @@
+name: locked-platform
+x-platform: &platform
+  build:
+    context: ..
+  env_file: ../.env.platform
+  environment:
+    DATABASE_URL: mysql+pymysql://ctfd:${MYSQL_PASSWORD:?Set platform secrets}@db/ctfd
+    REDIS_URL: redis://cache:6379
+    LOCKED_ARTIFACT_ROOT: /var/locked/artifacts
+    WORKER_CLASS: gthread
+    WORKERS: 2
+    REVERSE_PROXY: '1'
+  restart: unless-stopped
+  volumes:
+    - artifacts:/var/locked
+    - uploads:/var/uploads
+    - ./secrets:/etc/locked/tls:ro
+  depends_on:
+    db:
+      condition: service_healthy
+    cache:
+      condition: service_started
+services:
+  ctfd:
+    <<: *platform
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  worker:
+    <<: *platform
+    entrypoint: ["flask", "locked-worker"]
+    depends_on:
+      ctfd:
+        condition: service_healthy
+  watchdog:
+    <<: *platform
+    entrypoint: ["flask", "locked-watchdog"]
+    depends_on:
+      ctfd:
+        condition: service_healthy
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ctfd
+      MARIADB_USER: ctfd
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?Set platform secrets}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set platform secrets}
+    volumes: ["database:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+volumes:
+  database:
+  redis:
+  artifacts:
+  uploads:

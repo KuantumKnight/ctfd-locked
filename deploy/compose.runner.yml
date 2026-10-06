@@ -1,0 +1,19 @@
+name: locked-runner
+services:
+  runner:
+    build:
+      context: ..
+      dockerfile: runner/Dockerfile
+    restart: unless-stopped
+    network_mode: host
+    env_file: ../.env.runner
+    environment:
+      LOCKED_CATALOG: /etc/locked/catalog.json
+      LOCKED_RUNNER_STATE: /state/runner.db
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner-state:/state
+      - ../runner/catalog.production.json:/etc/locked/catalog.json:ro
+      - ./secrets:/etc/locked/tls:ro
+volumes:
+  runner-state:

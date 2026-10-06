@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5">
+  <h1>Fair Play Record</h1>
+  <p class="text-muted">Reviewed competition-rule violations and organizer decisions. Suspected incidents and automatic restrictions are private.</p>
+  <p><a href="{{ url_for('locked.rules') }}">Competition rules and appeal process</a></p>
+  <div id="locked-public-status" role="status" aria-live="polite"></div>
+  {% for record in records %}
+  <article class="card mb-3"><div class="card-body">
+    <h2 class="h5">{{ record.team }} · {{ record.category | replace('_', ' ') }}</h2>
+    <p><small>{{ record.decided_at }}{% if record.challenge %} · {{ record.challenge }}{% endif %}</small></p>
+    <dl><dt>Competition rule</dt><dd>{{ record.rule }}</dd><dt>Evidence summary</dt><dd>{{ record.summary }}</dd><dt>Decision / penalty</dt><dd>{{ record.penalty }}</dd></dl>
+    {% if record.appeal_status == 'under_appeal' %}<p class="badge bg-warning text-dark">Under appeal</p>{% elif record.appeal_status == 'upheld' %}<p>Decision upheld after appeal.</p>{% endif %}
+  </div></article>
+  {% else %}<p class="border rounded p-4">No confirmed violations have been published.</p>{% endfor %}
+  {% if team_id %}
+  <section class="mt-4"><h2 class="h5">Appeal your team's decision</h2>
+    <form id="locked-appeal"><label for="locked-decision-id">Your published decision</label>
+      <select id="locked-decision-id" class="form-control mb-2" required></select>
+      <label for="locked-appeal-statement">Explain why the decision should be reviewed</label>
+      <textarea id="locked-appeal-statement" class="form-control mb-2" maxlength="5000" required></textarea>
+      <button class="btn btn-primary" type="submit">Submit appeal</button>
+    </form>
+  </section>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ url_for('locked.assets', name='fair-play.js') }}" defer></script>{% endblock %}

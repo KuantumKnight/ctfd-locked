@@ -80,3 +80,12 @@ node_modules/
 
 # Flask Profiler files
 flask_profiler.sql
+
+# Locked local credentials and TLS material
+.env.locked
+.env.runner
+.env.platform
+.venv-runner/
+deploy/secrets/
+runner/catalog.production.json
+locked-load-report.json

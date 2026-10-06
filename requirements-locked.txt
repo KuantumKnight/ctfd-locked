@@ -1,0 +1,3 @@
+# Platform additions deliberately match upstream pins. The runner has its own venv.
+cryptography==45.0.6
+requests==2.32.4

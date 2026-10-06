@@ -1,0 +1,94 @@
+name: ctfd-locked
+x-platform: &platform
+  build: .
+  env_file: .env.locked
+  environment:
+    DATABASE_URL: mysql+pymysql://ctfd:${MYSQL_PASSWORD:?Run scripts/locked_init.py}@db/ctfd
+    REDIS_URL: redis://cache:6379
+    LOCKED_RUNNER_URL: http://172.30.250.1:9002
+    LOCKED_ARTIFACT_ROOT: /var/locked/artifacts
+    WORKER_CLASS: gthread
+    WORKERS: 2
+    REVERSE_PROXY: '1'
+  volumes:
+    - locked-files:/var/locked
+    - uploads:/var/uploads
+  depends_on:
+    db:
+      condition: service_healthy
+    cache:
+      condition: service_started
+services:
+  ctfd:
+    <<: *platform
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  worker:
+    <<: *platform
+    entrypoint: ["flask", "locked-worker"]
+    depends_on:
+      ctfd:
+        condition: service_healthy
+  watchdog:
+    <<: *platform
+    entrypoint: ["flask", "locked-watchdog"]
+    depends_on:
+      ctfd:
+        condition: service_healthy
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: ctfd
+      MARIADB_USER: ctfd
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?Run scripts/locked_init.py}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/locked_init.py}
+    volumes: ["database:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+  runner:
+    profiles: ["runner"]
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
+    network_mode: host
+    environment:
+      LOCKED_PLATFORM_URL: http://127.0.0.1:8000
+      LOCKED_RUNNER_STATE: /state/runner.db
+      LOCKED_SERVICE_TOKEN: ${LOCKED_SERVICE_TOKEN:?Run scripts/locked_init.py}
+      LOCKED_ALLOW_HTTP: '1'
+      LOCKED_ALLOW_LOCAL_IMAGES: '1'
+      LOCKED_GATEWAY_DOMAIN: challenges.localhost
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner-state:/state
+  gateway:
+    profiles: ["runner"]
+    image: nginx:stable
+    network_mode: host
+    depends_on: [ctfd, runner]
+    volumes:
+      - ./deploy/nginx.dev.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/secrets:/etc/locked/tls:ro
+volumes:
+  locked-files:
+  uploads:
+  database:
+  redis:
+  runner-state:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
+          gateway: 172.30.250.1

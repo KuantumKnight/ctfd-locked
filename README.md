@@ -5,6 +5,12 @@
 [![MajorLeagueCyber Discourse](https://img.shields.io/discourse/status?server=https%3A%2F%2Fcommunity.majorleaguecyber.org%2F)](https://community.majorleaguecyber.org/)
 [![Documentation Status](https://api.netlify.com/api/v1/badges/6d10883a-77bb-45c1-a003-22ce1284190e/deploy-status)](https://docs.ctfd.io)
 
+## CTFd Locked
+
+This project is based on CTFd **3.8.8** and adds team-specific flags, foreign-flag detection, private instances, personalized downloads, monitoring, temporary restrictions, and a reviewed public Fair Play Record.
+
+See [the Locked setup, authoring, deployment, and review guide](docs/LOCKED.md). Use `compose.locked.yml` for development; production separates the platform and challenge runner.
+
 ## What is CTFd?
 
 CTFd is a Capture The Flag framework focusing on ease of use and customizability. It comes with everything you need to run a CTF and it's easy to customize with plugins and themes.

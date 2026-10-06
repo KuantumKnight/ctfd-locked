@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5" style="max-width:850px">
+  <h1>Competition rules and fair play</h1>
+  <ol>
+    <li>Collaborate within your registered team. Sharing flags, private challenge files, credentials, or solutions with other teams during the competition is prohibited.</li>
+    <li>Use only the challenge resources assigned to your team. Do not attack the platform, management services, or another team's resources.</li>
+    <li>Each team receives different flags and may receive personalized challenge content. A flag issued to another team is rejected.</li>
+    <li>Three distinct foreign-flag submissions within ten minutes pause team submissions for ten minutes. Duplicate submissions of the same flag count once. Organizers can release a restriction after review.</li>
+    <li>Organizers review evidence before applying disciplinary penalties or publishing a violation. Timing correlations and shared networks alone do not establish cheating.</li>
+  </ol>
+  <h2 class="h4">Monitoring notice</h2>
+  <p>The platform records challenge access, file deliveries, hint unlocks, flag-submission outcomes, instance activity, gateway connections, selected challenge milestones, and organizer decisions. It does not capture your screen, keystrokes, or full network traffic. Raw flags and credentials are excluded from monitoring reports.</p>
+  <p>Monitoring and public records are retained for {{ retention_days }} days after competition end. Private decision audit and encrypted assignment data are included in protected backups.</p>
+  <h2 class="h4">Review and appeals</h2>
+  <p>Contact an organizer to request review of an automatic restriction. For a published decision, sign in with your team account and use the appeal form on the Fair Play Record. An appealed entry is marked “Under appeal”; overturned entries are unpublished.</p>
+  <p><a href="{{ url_for('locked.fair_play') }}">View the Fair Play Record</a></p>
+</div>
+{% endblock %}
