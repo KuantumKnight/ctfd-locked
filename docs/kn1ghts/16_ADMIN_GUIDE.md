@@ -2,13 +2,13 @@
 
 ## Role matrix
 
-| Role | Typical authority |
-| --- | --- |
-| Author | Edit draft content and preview authorized synthetic states |
-| Event operator | Schedule, publish, withdraw and send announcements |
-| Fair Play reviewer | Review assigned cases and propose outcomes |
-| Scoring lead | Confirm adjustments and finalize standings |
-| Platform admin | Manage deployment, roles and emergency operational controls |
+| Role               | Typical authority                                           |
+| ------------------ | ----------------------------------------------------------- |
+| Author             | Edit draft content and preview authorized synthetic states  |
+| Event operator     | Schedule, publish, withdraw and send announcements          |
+| Fair Play reviewer | Review assigned cases and propose outcomes                  |
+| Scoring lead       | Confirm adjustments and finalize standings                  |
+| Platform admin     | Manage deployment, roles and emergency operational controls |
 
 ## Operating a wave
 

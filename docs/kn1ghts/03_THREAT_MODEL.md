@@ -6,14 +6,14 @@ Protect credentials, sessions, unreleased challenge material, scoring integrity,
 
 ## Threat register
 
-| Scenario | Impact | Required control | Evidence |
-| --- | --- | --- | --- |
-| Entitlements differ between surfaces | Premature access | Shared authorization plus response projection | Persona/resource response matrix |
-| Edge caches reuse private responses | Cross-team disclosure | Private caching policy and audience isolation | Staging cache tests using synthetic teams |
-| Concurrent retries overlap publication | Inconsistent score or visibility | Atomic commands and uniqueness | Concurrency tests and reconciliation |
-| Staff privileges are misassigned | Unauthorized release or adjustment | Explicit role grants and action checks | Role matrix and audit exports |
-| Authored content contains unsafe markup | Browser executes unintended content | Renderer allowlist and safe URL policy | Sanitizer fixtures and rendering checks |
-| Abuse signals produce false positives | Unfair penalties | Human review and appeal workflow | Synthetic case rehearsal |
+| Scenario                                | Impact                              | Required control                              | Evidence                                  |
+| --------------------------------------- | ----------------------------------- | --------------------------------------------- | ----------------------------------------- |
+| Entitlements differ between surfaces    | Premature access                    | Shared authorization plus response projection | Persona/resource response matrix          |
+| Edge caches reuse private responses     | Cross-team disclosure               | Private caching policy and audience isolation | Staging cache tests using synthetic teams |
+| Concurrent retries overlap publication  | Inconsistent score or visibility    | Atomic commands and uniqueness                | Concurrency tests and reconciliation      |
+| Staff privileges are misassigned        | Unauthorized release or adjustment  | Explicit role grants and action checks        | Role matrix and audit exports             |
+| Authored content contains unsafe markup | Browser executes unintended content | Renderer allowlist and safe URL policy        | Sanitizer fixtures and rendering checks   |
+| Abuse signals produce false positives   | Unfair penalties                    | Human review and appeal workflow              | Synthetic case rehearsal                  |
 
 ## Incident posture
 

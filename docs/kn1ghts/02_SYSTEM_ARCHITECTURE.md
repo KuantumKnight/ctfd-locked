@@ -22,9 +22,9 @@ Trace command IDs across request, job and projection logs. Alert on release job 
 
 ## Current integration points
 
-| Verified repository location | Integration responsibility |
-| --- | --- |
-| [Locked routes](../../CTFd/plugins/locked/routes.py) | Inventory artifact creation and download, instance lifecycle, tickets, gateway authorization, and Fair Play operations before introducing mission gating. |
+| Verified repository location                         | Integration responsibility                                                                                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Locked routes](../../CTFd/plugins/locked/routes.py) | Inventory artifact creation and download, instance lifecycle, tickets, gateway authorization, and Fair Play operations before introducing mission gating.                           |
 | [Locked models](../../CTFd/plugins/locked/models.py) | Preserve existing assignment, revision, incident and decision semantics. Associate a new mission stage with the backing challenge without duplicating its flag or assignment state. |
-| [Locked regression suite](../../tests/locked) | Extend relevant competition, operations and Fair Play scenarios with synthetic mission fixtures. |
-| [Locked deployment guide](../LOCKED.md) | Preserve separation between platform and runner, with MariaDB for production row locking and Redis for upstream attempt accounting. |
+| [Locked regression suite](../../tests/locked)        | Extend relevant competition, operations and Fair Play scenarios with synthetic mission fixtures.                                                                                    |
+| [Locked deployment guide](../LOCKED.md)              | Preserve separation between platform and runner, with MariaDB for production row locking and Redis for upstream attempt accounting.                                                 |

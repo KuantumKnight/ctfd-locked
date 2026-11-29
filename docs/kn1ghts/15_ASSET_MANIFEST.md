@@ -2,16 +2,16 @@
 
 ## Manifest fields
 
-| Field | Meaning |
-| --- | --- |
-| asset_id | Stable content reference |
-| version and digest | Immutable byte identity and integrity record |
-| content_type and bytes | Validated media metadata |
-| visibility | Public shell, authorized participant, or staff only |
-| release_scope | Mission, stage or wave requirement where applicable |
-| alt or transcript | Accessible equivalent for meaningful media |
-| source and license | Origin, attribution, and redistribution permission |
-| fallback_id | Approved replacement when media is unavailable |
+| Field                  | Meaning                                             |
+| ---------------------- | --------------------------------------------------- |
+| asset_id               | Stable content reference                            |
+| version and digest     | Immutable byte identity and integrity record        |
+| content_type and bytes | Validated media metadata                            |
+| visibility             | Public shell, authorized participant, or staff only |
+| release_scope          | Mission, stage or wave requirement where applicable |
+| alt or transcript      | Accessible equivalent for meaningful media          |
+| source and license     | Origin, attribution, and redistribution permission  |
+| fallback_id            | Approved replacement when media is unavailable      |
 
 ## Delivery and build rules
 

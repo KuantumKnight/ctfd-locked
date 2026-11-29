@@ -6,27 +6,27 @@
 
 Create one organization project linked to the repository. Create or reuse an epic issue for each row below. Use its stable EPIC identifier at the beginning of the issue title. Attach the specification link and create sub-issues from the scoped task IDs as work is planned. Relate each issue to its prerequisites and start unassigned items in Backlog.
 
-| Epic | Scope | Prerequisites |
-| --- | --- | --- |
-| [EPIC-01](epics/EPIC-01.md) | Repository audit and foundation | None |
-| [EPIC-02](epics/EPIC-02.md) | Secure mission and wave system | EPIC-01 |
-| [EPIC-03](epics/EPIC-03.md) | Sequential challenge authorization | EPIC-01, EPIC-02 |
-| [EPIC-04](epics/EPIC-04.md) | Anti-cheat and Fair Play | EPIC-01, EPIC-03 |
-| [EPIC-05](epics/EPIC-05.md) | Dual interface architecture | EPIC-01 |
-| [EPIC-06](epics/EPIC-06.md) | Authentication and onboarding | EPIC-01 |
-| [EPIC-07](epics/EPIC-07.md) | Detective room and navigation | EPIC-05, EPIC-06 |
-| [EPIC-08](epics/EPIC-08.md) | Mission dossiers | EPIC-02, EPIC-03, EPIC-05 |
-| [EPIC-09](epics/EPIC-09.md) | Spy phone and announcements | EPIC-02, EPIC-05, EPIC-06 |
-| [EPIC-10](epics/EPIC-10.md) | Leaderboard and wanted board | EPIC-03, EPIC-04, EPIC-05 |
-| [EPIC-11](epics/EPIC-11.md) | Author customization and outro | EPIC-02, EPIC-05, EPIC-08 |
+| Epic                        | Scope                              | Prerequisites             |
+| --------------------------- | ---------------------------------- | ------------------------- |
+| [EPIC-01](epics/EPIC-01.md) | Repository audit and foundation    | None                      |
+| [EPIC-02](epics/EPIC-02.md) | Secure mission and wave system     | EPIC-01                   |
+| [EPIC-03](epics/EPIC-03.md) | Sequential challenge authorization | EPIC-01, EPIC-02          |
+| [EPIC-04](epics/EPIC-04.md) | Anti-cheat and Fair Play           | EPIC-01, EPIC-03          |
+| [EPIC-05](epics/EPIC-05.md) | Dual interface architecture        | EPIC-01                   |
+| [EPIC-06](epics/EPIC-06.md) | Authentication and onboarding      | EPIC-01                   |
+| [EPIC-07](epics/EPIC-07.md) | Detective room and navigation      | EPIC-05, EPIC-06          |
+| [EPIC-08](epics/EPIC-08.md) | Mission dossiers                   | EPIC-02, EPIC-03, EPIC-05 |
+| [EPIC-09](epics/EPIC-09.md) | Spy phone and announcements        | EPIC-02, EPIC-05, EPIC-06 |
+| [EPIC-10](epics/EPIC-10.md) | Leaderboard and wanted board       | EPIC-03, EPIC-04, EPIC-05 |
+| [EPIC-11](epics/EPIC-11.md) | Author customization and outro     | EPIC-02, EPIC-05, EPIC-08 |
 
 ## Views and workflow
 
-| View | Configuration |
-| --- | --- |
-| Backlog | Table grouped by Status, then sorted by priority and epic ID |
-| Implementation board | Board grouped by Status with epic filter |
-| Release gates | Table of launch-critical work with evidence links and blockers |
+| View                 | Configuration                                                  |
+| -------------------- | -------------------------------------------------------------- |
+| Backlog              | Table grouped by Status, then sorted by priority and epic ID   |
+| Implementation board | Board grouped by Status with epic filter                       |
+| Release gates        | Table of launch-critical work with evidence links and blockers |
 
 Use Backlog, Ready, In Progress, In Review, Blocked and Done. Use Priority, Epic and Target milestone as project fields where useful. Start with a foundation milestone, then core event engine, then participant experience and rehearsal. Move to Ready once dependencies, acceptance criteria and an owner are visible. Use the issue body for evidence and durable decisions. The [master checklist](20_MASTER_CHECKLIST.md) governs launch approval.
 
