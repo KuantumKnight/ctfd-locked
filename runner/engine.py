@@ -147,11 +147,14 @@ class Engine:
                         "LOCKED_SEED": spec["seed"],
                         "LOCKED_PASSWORD": secrets.token_urlsafe(24),
                     },
-                    ports={f"{port}/tcp": ("127.0.0.1", None)},
                     restart_policy={"Name": "no"},
                     log_config={
                         "Type": "local",
-                        "Config": {"max-size": "1m", "max-file": "1"},
+                        "Config": {
+                            "max-size": "1m",
+                            "max-file": "1",
+                            "compress": "false",
+                        },
                     },
                 )
                 self.save(
@@ -220,12 +223,15 @@ class Engine:
             if container.status != "running":
                 raise ValueError("Instance stopped")
             template = self.catalog[row["template"]]
-            mapping = container.attrs["NetworkSettings"]["Ports"][
-                f"{template['port']}/tcp"
-            ][0]
-            if mapping["HostIp"] != "127.0.0.1":
-                raise ValueError("Unsafe port binding")
-            return int(mapping["HostPort"]), template["protocol"]
+            network_name = f"locked-{instance_id}"
+            network = container.attrs["NetworkSettings"]["Networks"].get(network_name)
+            if not network or not network.get("IPAddress"):
+                raise ValueError("Instance network unavailable")
+            return (
+                network["IPAddress"],
+                int(template["port"]),
+                template["protocol"],
+            )
 
     def reconcile(self):
         with self.lock:
