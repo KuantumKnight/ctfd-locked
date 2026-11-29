@@ -7,8 +7,8 @@ x-platform: &platform
     DATABASE_URL: mysql+pymysql://ctfd:${MYSQL_PASSWORD:?Set platform secrets}@db/ctfd
     REDIS_URL: redis://cache:6379
     LOCKED_ARTIFACT_ROOT: /var/locked/artifacts
-    WORKER_CLASS: gthread
-    WORKERS: 2
+    WORKER_CLASS: ${WORKER_CLASS:-gevent}
+    WORKERS: ${WORKERS:-2}
     REVERSE_PROXY: '1'
   restart: unless-stopped
   volumes:
