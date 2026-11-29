@@ -23,10 +23,19 @@ def nonce(html):
 
 
 def api(session, base, path, method="GET", data=None):
-    response = session.request(method, base + "/api/v1" + path, json=data, timeout=30)
-    if response.status_code >= 400:
+    response = session.request(
+        method, base + "/api/v1" + path, json=data, timeout=30, allow_redirects=False
+    )
+    if not response.ok or response.is_redirect:
         raise RuntimeError(f"API {path} returned HTTP {response.status_code}")
-    result = response.json()
+    try:
+        result = response.json()
+    except requests.exceptions.JSONDecodeError as exc:
+        content_type = response.headers.get("Content-Type", "unspecified")
+        raise RuntimeError(
+            f"API {path} returned HTTP {response.status_code}, "
+            f"content type {content_type}, instead of JSON"
+        ) from exc
     if not result.get("success"):
         raise RuntimeError(f"API {path} failed")
     return result["data"]
@@ -37,12 +46,22 @@ def sign_in(base, ca, name, password):
     client.trust_env = False
     client.verify = ca
     page = client.get(base + "/login", timeout=20)
-    client.post(
-        base + "/login",
-        data={"name": name, "password": password, "nonce": nonce(page.text)},
-        timeout=20,
+    page.raise_for_status()
+    credentials = {"name": name, "password": password, "nonce": nonce(page.text)}
+    result = client.post(
+        base + "/login", data=credentials, timeout=20, allow_redirects=False
     )
+    if result.status_code == 429:
+        # The disposable test sends all team logins from one IP.
+        time.sleep(5)
+        result = client.post(
+            base + "/login", data=credentials, timeout=20, allow_redirects=False
+        )
+    if not result.is_redirect:
+        raise RuntimeError(f"Login for {name} failed with HTTP {result.status_code}")
+
     page = client.get(base + "/challenges", timeout=20)
+    page.raise_for_status()
     client.headers["CSRF-Token"] = nonce(page.text)
     api(client, base, "/users/me")
     return client

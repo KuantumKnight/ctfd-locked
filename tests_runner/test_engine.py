@@ -16,13 +16,11 @@ def engine(tmp_path, monkeypatch):
     client.images.get.return_value = SimpleNamespace(attrs={"Config": {}})
     client.containers.list.return_value = []
     client.networks.list.return_value = []
-    client.networks.create.return_value = SimpleNamespace(name="private-network")
+    client.networks.create.return_value = SimpleNamespace(name="locked-1")
     container = Mock()
     container.id, container.status = "container-1", "running"
     container.attrs = {
-        "NetworkSettings": {
-            "Ports": {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "34567"}]}
-        }
+        "NetworkSettings": {"Networks": {"locked-1": {"IPAddress": "172.30.10.2"}}}
     }
     client.containers.run.return_value = container
     client.containers.get.return_value = container
@@ -56,7 +54,8 @@ def test_provisioning_is_idempotent_and_hardened(engine):
     assert config["user"] == "1001:1001" and config["read_only"]
     assert config["cap_drop"] == ["ALL"]
     assert config["security_opt"] == ["no-new-privileges:true"]
-    assert config["ports"] == {"8080/tcp": ("127.0.0.1", None)}
+    assert config["network"] == "locked-1"
+    assert "ports" not in config
     assert config["nano_cpus"] == 500_000_000
     assert config["mem_limit"] == "256m" and config["pids_limit"] == 64
     assert not {
@@ -65,7 +64,7 @@ def test_provisioning_is_idempotent_and_hardened(engine):
         "LOCKED_SERVICE_TOKEN",
     } & set(config["environment"])
     assert engine.docker.networks.create.call_args.kwargs["internal"]
-    assert engine.endpoint(1, 1) == (34567, "web")
+    assert engine.endpoint(1, 1) == ("172.30.10.2", 8080, "web")
 
 
 def test_image_volumes_cannot_bypass_storage_limits(engine):
