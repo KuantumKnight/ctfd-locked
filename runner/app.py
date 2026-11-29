@@ -103,7 +103,15 @@ async def lifespan(app):
         while True:
             try:
                 await asyncio.to_thread(app.state.engine.reconcile)
-                for data in await asyncio.to_thread(app.state.engine.milestones):
+                events = await asyncio.to_thread(app.state.engine.milestones)
+                events.append(
+                    {
+                        "kind": "heartbeat",
+                        "event_id": "heartbeat",
+                        "capacity": app.state.engine.capacity,
+                    }
+                )
+                for data in events:
                     async with httpx.AsyncClient(
                         verify=platform_ssl(), trust_env=False, timeout=5
                     ) as client:
@@ -225,14 +233,14 @@ async def tcp(websocket: WebSocket):
         if not bearer.startswith("Bearer "):
             raise HTTPException(401)
         authorization = await platform_authorize(bearer[7:], instance_id, exchange=True)
-        port, protocol = await asyncio.to_thread(
+        host, port, protocol = await asyncio.to_thread(
             websocket.app.state.engine.endpoint,
             instance_id,
             authorization["generation"],
         )
         if protocol != "tcp":
             raise HTTPException(400)
-        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        reader, writer = await asyncio.open_connection(host, port)
     except Exception:
         await websocket.close(code=1008)
         return
@@ -296,7 +304,7 @@ async def web_proxy(path: str, request: Request):
         raise HTTPException(401, "Open this instance from its CTFd challenge page")
     authorization = await platform_authorize(token, instance_id)
     try:
-        port, protocol = await asyncio.to_thread(
+        host, port, protocol = await asyncio.to_thread(
             request.app.state.engine.endpoint, instance_id, authorization["generation"]
         )
     except ValueError:
@@ -310,7 +318,7 @@ async def web_proxy(path: str, request: Request):
     )
     headers.pop("x-locked-service-token", None)
     query = request.url.query
-    url = f"http://127.0.0.1:{port}/{path}" + ("?" + query if query else "")
+    url = f"http://{host}:{port}/{path}" + ("?" + query if query else "")
     client = httpx.AsyncClient(timeout=30, trust_env=False)
     try:
         upstream = await client.send(
