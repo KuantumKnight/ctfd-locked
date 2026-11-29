@@ -64,6 +64,8 @@ LOCKED_CLIENT_KEY=/etc/locked/tls/platform-client.key
 LOCKED_WEBHOOK_HOSTS=hooks.slack.com,discord.com
 ```
 
+Platform Compose defaults to the `gevent` worker class because long-lived event requests can starve synchronous thread workers. Override `WORKERS` per host sizing (for example, a 4-vCPU host may choose a higher worker count after load testing).
+
 Runner environment additions:
 
 ```dotenv
@@ -77,7 +79,7 @@ LOCKED_CLIENT_KEY=/etc/locked/tls/runner-client.key
 
 Use production secret injection or private environment files with restricted OS permissions. Do not paste keys into logs, issues, or the admin interface. Runner catalog and environment changes require restarting the relevant service.
 
-The platform image runs as UID 1001. Its artifact directory must be writable by UID 1001; initialize named-volume ownership before first launch. The runner is a trusted management service with Docker socket access on its dedicated host. Challenge containers have no socket mounts, run as UID 1001, drop all capabilities, use read-only roots/bounded temporary storage, and have internal per-instance networks. Use VM-backed challenge isolation for workloads that require privileged access or stronger kernel separation; those are intentionally rejected by this runner.
+The platform image runs as UID 1001. Its artifact directory must be writable by UID 1001; initialize named-volume ownership before first launch. The runner is a trusted management service with Docker socket access on its dedicated host. Challenge containers have no socket mounts, run as UID 1001, drop all capabilities, use read-only roots/bounded temporary storage, and have internal per-instance networks. The public gateway proxies directly to each challenge container's private address on that internal network; challenge ports are not published on the runner host. Use VM-backed challenge isolation for workloads that require privileged access or stronger kernel separation; those are intentionally rejected by this runner.
 
 ## Authoring
 
