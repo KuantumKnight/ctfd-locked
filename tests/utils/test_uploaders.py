@@ -165,9 +165,9 @@ def test_s3_sync_skips_keys_outside_upload_folder():
 
             local_good = os.path.join(app.config["UPLOAD_FOLDER"], good)
             try:
-                assert os.path.exists(local_good) is True, (
-                    "sync stopped syncing safe keys"
-                )
+                assert (
+                    os.path.exists(local_good) is True
+                ), "sync stopped syncing safe keys"
             finally:
                 rmdir(os.path.dirname(local_good))
         finally:

@@ -2,6 +2,8 @@
 import base64
 import json
 import os
+import socket
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -48,14 +50,13 @@ def test_real_instances_are_isolated_and_examples_solve(tmp_path, monkeypatch):
                     ).isoformat(),
                 },
             )
-        import time
-
         time.sleep(1)
         for instance_id, expected in zip(ids[:2], ("CTF{alpha}", "CTF{beta}")):
-            port, _ = engine.endpoint(instance_id, 1)
+            address, port, protocol = engine.endpoint(instance_id, 1)
+            assert protocol == "web"
             records = json.loads(
                 urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/evidence", timeout=5
+                    f"http://{address}:{port}/evidence", timeout=5
                 ).read()
             )
             decoded = [base64.b64decode(item["payload"]).decode() for item in records]
@@ -68,10 +69,10 @@ def test_real_instances_are_isolated_and_examples_solve(tmp_path, monkeypatch):
             network_name = next(iter(container.attrs["NetworkSettings"]["Networks"]))
             assert client.networks.get(network_name).attrs["Internal"]
             assert not host.get("Binds")
-        import socket
-
-        port, _ = engine.endpoint(ids[2], 1)
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as stream:
+            assert not host.get("PortBindings")
+        address, port, protocol = engine.endpoint(ids[2], 1)
+        assert protocol == "tcp"
+        with socket.create_connection((address, port), timeout=5) as stream:
             data = b""
             while chunk := stream.recv(65536):
                 data += chunk
