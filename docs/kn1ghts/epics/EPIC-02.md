@@ -14,7 +14,7 @@ Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-02-02 — Recruitment and badge login [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/02-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-02-03 — Persistent intro, rules and preference [Developer A]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-02-04 — Director tutorial and rules screen [Developer B]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/02-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-02-05 — Native parity and integration checks [Developer A]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## Epic demo and handoff
 

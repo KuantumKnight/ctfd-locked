@@ -14,7 +14,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 - [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-02 — Landing and visual tokens [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 - [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-03 — Clickable room shell [Developer B]
 
@@ -42,7 +42,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 - [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-04 — Safe shell mounting and test fixture [Developer A]
 
@@ -56,7 +56,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 - [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-05 — Adapter and demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 - [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## Epic demo and handoff
 
