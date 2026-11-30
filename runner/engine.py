@@ -5,7 +5,9 @@ import os
 import re
 import secrets
 import sqlite3
+import socket
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -157,6 +159,25 @@ class Engine:
                         },
                     },
                 )
+                container.reload()
+                address = (
+                    container.attrs["NetworkSettings"]["Networks"]
+                    .get(network.name, {})
+                    .get("IPAddress")
+                )
+                if not address:
+                    raise RuntimeError("Challenge network unavailable")
+                deadline = time.monotonic() + 30
+                while True:
+                    try:
+                        with socket.create_connection((address, port), timeout=1):
+                            break
+                    except OSError as exc:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(
+                                "Challenge service did not become ready"
+                            ) from exc
+                        time.sleep(0.25)
                 self.save(
                     instance_id,
                     generation,

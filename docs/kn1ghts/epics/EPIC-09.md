@@ -1,59 +1,77 @@
-# EPIC-09 · Spy phone and announcements
+# EPIC-09 — Standings, wanted board and Fair Play
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-02, EPIC-05, EPIC-06
+Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-09-01 — Authoritative leaderboard and freeze [Developer A]
 
-Deliver authorized staff messages with durable per-user read state and accessible participant feedback.
+**User story:** As a platform operator or participant, I need authoritative leaderboard and freeze so the event workflow is reliable and usable.
 
-## Specifications
+**Owned paths:** fairplay.py,projections.py,api.py. Do not edit the other developer's files.
 
-[Interface Design](../08_INTERFACE_DESIGN.md) · [Spy Phone](../11_SPY_PHONE.md) · [Fair Play](../13_FAIR_PLAY.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Event Runbook](../19_EVENT_RUNBOOK.md)
+**Implementation:** Use native CTFd scores and approved tie policy; snapshot freeze; scoped staff live view.
 
-## Implementation issues
+**Acceptance:** Tie/freeze/pagination stable, score totals reconcile, hidden/disqualified policy applied.
 
-### EPIC-09-01
+- [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Specify audience resolution, versioning, expiry, deep-link policy and unread calculation.
+## EPIC-09-02 — Standings interface [Developer B]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a participant or authorized staff member, I need standings interface so the event workflow is reliable and usable.
 
-### EPIC-09-02
+**Owned paths:** templates/kn1ghts/leaderboard.html,static/js/standings.js. Do not edit the other developer's files.
 
-Build staff preview, schedule, publish, supersede and withdraw operations with audit and command deduplication.
+**Implementation:** Accessible rank table, snapshot/freeze metadata, refresh/error; native scoreboard unchanged semantically.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Both modes show same public snapshot; keyboard and mobile table usable.
 
-### EPIC-09-03
+- [ ] Implement on epic/09-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Build inbox ordering, cursor, read writes and reconnect behavior. Keep all delivery paths within the same audience filter.
+## EPIC-09-03 — Existing Fair Play adapter and case policy [Developer A]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a platform operator or participant, I need existing fair play adapter and case policy so the event workflow is reliable and usable.
 
-### EPIC-09-04
+**Owned paths:** fairplay.py,existing Locked decision/appeal adapters. Do not edit the other developer's files.
 
-Test team changes, expired sessions, reconnection, urgent announcements, link visibility and repeat read operations.
+**Implementation:** Reuse incidents/restrictions/appeals; only reviewed public decisions; second reviewer for score changes/disqualification, audit reversal.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Raw signals not public, temporary restriction retained, reviewer scope and appeal reversal tests pass.
 
-## Acceptance criteria
+- [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Verify a scheduled release produces one message, unread state matches both modes and unrelated teams do not receive private content.
+## EPIC-09-04 — Wanted posters and appeal status [Developer B]
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+**User story:** As a participant or authorized staff member, I need wanted posters and appeal status so the event workflow is reliable and usable.
 
-## Verification scenarios
+**Owned paths:** templates/kn1ghts/board.html,static/assets/,static/js/board.js. Do not edit the other developer's files.
 
-- [ ] Schedule an urgent team message, then verify audience scope and unread count in both modes before and after publication.
-- [ ] Submit repeated read acknowledgments and confirm read state is unchanged by retries.
-- [ ] Change membership and verify the old team's items and unread counts no longer appear after refresh.
+**Implementation:** Poster cards with status stamps, upheld crossed/torn, pending appeal, overturned restored correction; link existing appeal flow.
 
-## Review handoff
+**Acceptance:** No raw evidence; status communicated by text; reinstatement visual and rank refresh correct.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+- [ ] Implement on epic/09-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## EPIC-09-05 — End-to-end case reconciliation [Developer A]
+
+**User story:** As a platform operator or participant, I need end-to-end case reconciliation so the event workflow is reliable and usable.
+
+**Owned paths:** tests/kn1ghts/server/,fairplay.py. Do not edit the other developer's files.
+
+**Implementation:** Simulate case review, sanction, appeal, reversal; reconcile score and public projection; privacy retention.
+
+**Acceptance:** False positive restored through approved workflow; audit preserved, both modes reflect decision.
+
+- [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

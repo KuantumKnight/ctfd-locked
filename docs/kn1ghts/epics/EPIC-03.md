@@ -1,59 +1,77 @@
-# EPIC-03 · Sequential challenge authorization
+# EPIC-03 — Mission model, waves and safe redaction
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-01, EPIC-02
+Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-03-01 — Mission, stage and revision persistence [Developer A]
 
-Keep every player challenge operation consistent with mission order, wave and scoring identity.
+**User story:** As a platform operator or participant, I need mission, stage and revision persistence so the event workflow is reliable and usable.
 
-## Specifications
+**Owned paths:** models.py,migrations/,missions.py. Do not edit the other developer's files.
 
-[Non Negotiable Rules](../01_NON_NEGOTIABLE_RULES.md) · [System Architecture](../02_SYSTEM_ARCHITECTURE.md) · [Challenge Progression](../06_CHALLENGE_PROGRESSION.md) · [Security Testing](../17_SECURITY_TESTING.md)
+**Implementation:** Implement ordered stage references, min five, expandable authors, immutable publish revision, separately curated teaser.
 
-## Implementation issues
+**Acceptance:** Reject duplicate/order invalid/under-five stages; migration verified on MariaDB; extra mission accepted.
 
-### EPIC-03-01
+- [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Build a single stage eligibility decision shared by native CTFd routes and both player modes. Specify stable reason codes and player-safe messages.
+## EPIC-03-02 — Atomic schedule/publication [Developer A]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a platform operator or participant, I need atomic schedule/publication so the event workflow is reliable and usable.
 
-### EPIC-03-02
+**Owned paths:** waves.py,jobs.py,commands.py. Do not edit the other developer's files.
 
-Integrate CTFd flag verification with an accepted-solve write that handles duplicate requests and preserves the authorized scoring mode.
+**Implementation:** Implement draft/schedule/publish/cancel/withdraw, UTC durable command keys, audit and outbox.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Duplicate workers publish once; failed publish leaves prior revision; future due time not published early.
 
-### EPIC-03-03
+- [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Gate hints, downloads, attempts and challenge metadata. Test events opening and closing, withdrawal and team membership changes.
+## EPIC-03-03 — Sealed and released case list [Developer B]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a participant or authorized staff member, I need sealed and released case list so the event workflow is reliable and usable.
 
-### EPIC-03-04
+**Owned paths:** templates/kn1ghts/dossier.html,static/js/missions.js. Do not edit the other developer's files.
 
-Add scoring and progression reconciliation and document how rejected requests and database conflicts are surfaced.
+**Implementation:** Build list/detail states against curated fixture; loading/empty/withdrawn; no CSS-redaction of actual content.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Before publication shows approved teaser only; absent mission not rendered; on publish refresh shows allowed sections.
 
-## Acceptance criteria
+- [ ] Implement on epic/03-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Demonstrate one scoring contribution under concurrent team submissions and zero mutations from early, expired or out-of-scope attempts.
+## EPIC-03-04 — Shared policy and projections [Developer A]
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+**User story:** As a platform operator or participant, I need shared policy and projections so the event workflow is reliable and usable.
 
-## Verification scenarios
+**Owned paths:** policy.py,projections.py,api.py,native adapters. Do not edit the other developer's files.
 
-- [ ] For a released mission with stages A and B, verify B is inaccessible at the start, available after A commits, and unaffected by A retries.
-- [ ] Verify that the list, detail, resource and submission handlers use the same entitlement result for revoked membership.
-- [ ] Reconcile individual and team-mode fixtures with native scoring and document the verified supported modes.
+**Implementation:** Enforce wave entitlement and allowlists on list/detail/search/native routes; no private IDs/assets in teaser.
 
-## Review handoff
+**Acceptance:** Anonymous/future/withdrawn/direct URL matrix denies; HTML and API snapshots contain exact fields.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+- [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## EPIC-03-05 — Staff wave prototype and live demo [Developer B]
+
+**User story:** As a participant or authorized staff member, I need staff wave prototype and live demo so the event workflow is reliable and usable.
+
+**Owned paths:** templates/kn1ghts/admin.html,static/js/waves.js. Do not edit the other developer's files.
+
+**Implementation:** Implement scoped staff controls for schedule/cancel/publish/withdraw and version errors, A endpoint.
+
+**Acceptance:** Staff publishes synthetic wave; two players observe permitted state; conflict refresh; player cannot access staff actions.
+
+- [ ] Implement on epic/03-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

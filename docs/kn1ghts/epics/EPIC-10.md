@@ -1,59 +1,77 @@
-# EPIC-10 · Leaderboard and wanted board
+# EPIC-10 — Completion, outro and event closing
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-03, EPIC-04, EPIC-05
+Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-10-01 — Designated completion policy [Developer A]
 
-Present reproducible standings using authoritative CTFd scores and a consistent freeze policy.
+**User story:** As a platform operator or participant, I need designated completion policy so the event workflow is reliable and usable.
 
-## Specifications
+**Owned paths:** completion.py,models.py,policy.py. Do not edit the other developer's files.
 
-[Interface Design](../08_INTERFACE_DESIGN.md) · [Leaderboard](../12_LEADERBOARD.md) · [Fair Play](../13_FAIR_PLAY.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Event Runbook](../19_EVENT_RUNBOOK.md)
+**Implementation:** Use organizer-designated mission set/revision and final release gate, not hardcoded nine; derive from solves.
 
-## Implementation issues
+**Acceptance:** No early outro while required future mission exists; all designated complete enables; late addition handled by reviewed revision.
 
-### EPIC-10-01
+- [ ] Implement on epic/10-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Confirm event score mode, tie-breaks, team naming rules, disqualification behavior and publication policy.
+## EPIC-10-02 — Outro and completion summary [Developer B]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a participant or authorized staff member, I need outro and completion summary so the event workflow is reliable and usable.
 
-### EPIC-10-02
+**Owned paths:** templates/kn1ghts/outro.html,static/js/outro.js. Do not edit the other developer's files.
 
-Build a revisioned public scoreboard projection and staff-live view. Support consistent paging across a freeze.
+**Implementation:** Director closing scene, skip/checkpoint, fallback summary, navigation back to standings.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Only eligible response renders scene; skip persists; failed art readable; no replay automatic.
 
-### EPIC-10-03
+- [ ] Implement on epic/10-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Implement accessible compact standings and immersive wanted board using a shared rank payload.
+## EPIC-10-03 — Event window and recovery semantics [Developer A]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a platform operator or participant, I need event window and recovery semantics so the event workflow is reliable and usable.
 
-### EPIC-10-04
+**Owned paths:** config.py,completion.py,waves.py,jobs.py. Do not edit the other developer's files.
 
-Add freeze, reconciliation and approval commands with evidence for finalization and recovery.
+**Implementation:** Enforce close/freeze rules, pending attempts ordering, retries and recovery; private event config mandatory.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Boundary tests before/at/after close, duplicate jobs stable; no mutation after close; restore retains state.
 
-## Acceptance criteria
+- [ ] Implement on epic/10-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Demonstrate identical rankings across modes for ties, penalties, freezes and final publication. Confirm staff-live visibility is role-scoped.
+## EPIC-10-04 — Finished-event UI [Developer B]
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+**User story:** As a participant or authorized staff member, I need finished-event ui so the event workflow is reliable and usable.
 
-## Verification scenarios
+**Owned paths:** templates/kn1ghts/landing.html,dossier.html,leaderboard.html,static/js/. Do not edit the other developer's files.
 
-- [ ] Use fixtures with equal scores, changes across the freeze boundary and hidden teams. Validate rank and pagination consistency.
-- [ ] Apply a staff adjustment during freeze and compare public snapshot with staff-live projection.
-- [ ] Reconcile the candidate final board against authoritative results before publishing it.
+**Implementation:** Render upcoming/open/closed, final snapshot and completed case stamps; handle stale/network state.
 
-## Review handoff
+**Acceptance:** No client release at timer zero, closed attempt disabled with server authoritative denial; both modes summary.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+- [ ] Implement on epic/10-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## EPIC-10-05 — Completion cross-mode demo [Developer B]
+
+**User story:** As a participant or authorized staff member, I need completion cross-mode demo so the event workflow is reliable and usable.
+
+**Owned paths:** tests/kn1ghts/ui/,static/js/api.js. Do not edit the other developer's files.
+
+**Implementation:** Run synthetic final case, switch modes, resume outro and summary after reload.
+
+**Acceptance:** Progress and score unchanged across mode/reload; no early completion or automatic replay.
+
+- [ ] Implement on epic/10-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

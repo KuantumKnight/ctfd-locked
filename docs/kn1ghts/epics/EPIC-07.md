@@ -1,59 +1,77 @@
-# EPIC-07 · Detective room and navigation
+# EPIC-07 — Spy phone, team directory and announcements
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-05, EPIC-06
+Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-07-01 — Team and directory projection [Developer A]
 
-Turn the detective room into an accessible navigation surface with robust fallback behavior.
+**User story:** As a platform operator or participant, I need team and directory projection so the event workflow is reliable and usable.
 
-## Specifications
+**Owned paths:** phone.py,projections.py,api.py. Do not edit the other developer's files.
 
-[Interface Design](../08_INTERFACE_DESIGN.md) · [Detective Room](../09_DETECTIVE_ROOM.md) · [Spy Phone](../11_SPY_PHONE.md) · [Leaderboard](../12_LEADERBOARD.md) · [Asset Manifest](../15_ASSET_MANIFEST.md)
+**Implementation:** Own-team max three ordered occupied member slots, scoped links, public other teams only; enforce roster policy.
 
-## Implementation issues
+**Acceptance:** 1/2/3 slots correct; no private emails/tokens or cross-team links; membership changes reflected.
 
-### EPIC-07-01
+- [ ] Implement on epic/07-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Design scene regions and pair each with canonical destination, semantic label and focus behavior.
+## EPIC-07-02 — Phone team and directory tabs [Developer B]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a participant or authorized staff member, I need phone team and directory tabs so the event workflow is reliable and usable.
 
-### EPIC-07-02
+**Owned paths:** templates/kn1ghts/phone.html,static/js/phone.js,static/css/phone.css. Do not edit the other developer's files.
 
-Implement mission desk, wanted board, spy phone and settings entrances, with direct links and browser history support.
+**Implementation:** Design device panel, member cards and public team list, empty and pagination states.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** One/two/three member fixtures render correct order, mobile and keyboard pass.
 
-### EPIC-07-03
+- [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Connect unread counts and navigation state through projected data. Add art/audio degradation and mobile layout.
+## EPIC-07-03 — Announcements and reads [Developer A]
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**User story:** As a platform operator or participant, I need announcements and reads so the event workflow is reliable and usable.
 
-### EPIC-07-04
+**Owned paths:** models.py,migrations/,phone.py,jobs.py. Do not edit the other developer's files.
 
-Run keyboard and screen-reader checks for overlay focus, back behavior, zoom and reduced-motion transitions.
+**Implementation:** Immutable revisions, team/all audience, scheduled expiry, idempotent per-user read, authorized unread filter.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Future/other-team/expired messages absent; repeated read stable; same unread count across modes.
 
-## Acceptance criteria
+- [ ] Implement on epic/07-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Every destination is reachable from the room, with text navigation available even when media fails. Verify correct state after session refresh.
+## EPIC-07-04 — Inbox and notification badges [Developer B]
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+**User story:** As a participant or authorized staff member, I need inbox and notification badges so the event workflow is reliable and usable.
 
-## Verification scenarios
+**Owned paths:** templates/kn1ghts/phone.html,static/js/notifications.js. Do not edit the other developer's files.
 
-- [ ] Complete a keyboard-only tour of every destination and verify overlay dismissal restores the expected focus.
-- [ ] Disable individual scene assets and verify equivalent navigation and unread announcements remain reachable.
-- [ ] Test direct destination links on narrow viewports and browser Back from each overlay.
+**Implementation:** Unread indicators, severity text, click-to-read, reconnect, authorized links, no audio dependency.
 
-## Review handoff
+**Acceptance:** Inbox and badge update on refresh and mode switch; error recovery preserves state.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+- [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## EPIC-07-05 — Staff announcement UI and integrated demo [Developer B]
+
+**User story:** As a participant or authorized staff member, I need staff announcement ui and integrated demo so the event workflow is reliable and usable.
+
+**Owned paths:** templates/kn1ghts/admin.html,static/js/announcements.js,tests/kn1ghts/ui/. Do not edit the other developer's files.
+
+**Implementation:** Publish targeted synthetic message using A contract, validate form and show delivery result.
+
+**Acceptance:** Two teams demonstrate isolation and read persistence; staff failure surfaced without assuming delivery.
+
+- [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

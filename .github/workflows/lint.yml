@@ -1,7 +1,18 @@
 ---
 name: Linting
 
-on: [push, pull_request]
+on:
+  push:
+    branches:
+      - locked-platform
+  pull_request:
+    branches:
+      - locked-platform
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
