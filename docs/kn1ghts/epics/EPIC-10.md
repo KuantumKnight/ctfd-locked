@@ -3,6 +3,7 @@
 Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-10-01 — Designated completion policy [Developer A]
+
 **User story:** As a platform operator or participant, I need designated completion policy so the event workflow is reliable and usable.
 
 **Owned paths:** completion.py,models.py,policy.py. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-10-02 — Outro and completion summary [Developer B]
+
 **User story:** As a participant or authorized staff member, I need outro and completion summary so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/outro.html,static/js/outro.js. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-10-03 — Event window and recovery semantics [Developer A]
+
 **User story:** As a platform operator or participant, I need event window and recovery semantics so the event workflow is reliable and usable.
 
 **Owned paths:** config.py,completion.py,waves.py,jobs.py. Do not edit the other developer's files.
@@ -42,6 +45,7 @@ Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-10-04 — Finished-event UI [Developer B]
+
 **User story:** As a participant or authorized staff member, I need finished-event ui so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/landing.html,dossier.html,leaderboard.html,static/js/. Do not edit the other developer's files.
@@ -55,6 +59,7 @@ Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-10-05 — Completion cross-mode demo [Developer B]
+
 **User story:** As a participant or authorized staff member, I need completion cross-mode demo so the event workflow is reliable and usable.
 
 **Owned paths:** tests/kn1ghts/ui/,static/js/api.js. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after EPIC-09 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

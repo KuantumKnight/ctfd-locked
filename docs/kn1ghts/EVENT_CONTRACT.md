@@ -1,5 +1,7 @@
 # Event contract
+
 ## Fixed requirements
+
 - KN1GHTS detective agency; no violence. Launch countdown to 2026-12-27T09:00:00+05:30 (03:30Z); display IST and authoritative server time. At zero show opening state, never client-side release. End timestamp and freeze configurable and mandatory before production.
 - Teams mode, maximum three active members; enforce atomically on join/accept, including simultaneous invites. Freeze membership according to Locked event policy. Nine initial authors, not a hardcoded mission limit; any authorized author can submit additional missions. Every designated playable mission has at least five ordered challenge stages; staff validates before publication. Only synthetic fixture missions in source control.
 - Public landing → recruitment registration or badge-style sign-in using real CTFd authentication → first successful login tutorial → explicit rules acceptance → room or native mode. Existing account/team management remains accessible as appropriate. No fake auth, passwords never in JS state/logs; sign-in form uses upstream CSRF/session.
@@ -10,7 +12,11 @@
 - Spy phone: own team, up to 3 active member slots and scoped link cards in membership order. Show only occupied slots and links the requester is entitled to; define link target as each member's public profile or organizer-approved scoped link, never personal private info/API token. Other teams: only public display name/rank/score and event-approved roster fields. Notifications with unread count, timestamp, severity; staff can target team or all, no unauthorized payload.
 - Wanted board distinct from scoreboard: only publish event-approved reviewed public case records, not automated suspicion. Poster shows public team label, decision status, approved reason summary, appeal status. Accused label only after approved publication under policy. Upheld sanction: crossed/torn visual treatment plus text; overturned/reinstated: restore poster or display correction and restore scores according to audited decision. Do not publicly expose evidence or submitted flag. Keep existing temporary submission restrictions and reviewed Fair Play history. Scoreboard uses authoritative CTFd score, not board-derived score. Appeal pending and final outcome explicit.
 - Outro once all organizer-designated published event missions completed, only after organizer-defined final release/completion gate. Do not trigger early when more designated missions are pending. Server determines eligible outro, user checkpoint persists. Outro skippable with completion summary fallback. Future additions to required set after opening require explicit reviewed revision; no hardcoded nine.
+
 ## Staff workflow
+
 Author drafts mission/dossier, ordered challenge IDs, wave, allowed teasers, private assets and optional scenes; operator reviews validation, preview as synthetic team then schedules/publishes. Staff privileges scoped; previews don't mutate player state. No live secret content in frontend or repository. Event leader decides start/end, registration windows, final wave, score freeze/ties, retention, appeal policy, capacity. Before launch document in private operations config; no production defaults silently guessed.
+
 ## Error semantics
+
 Unauthenticated → sign-in with validated local return; missing/unentitled opaque resource → generic not found; eligible action outside window → event closed; rule gate → rules page; stale version → refresh; rate limit → retry time; network interruption → reconcile authoritative progress before retry. UI may not infer permissions from countdown or cached flags.

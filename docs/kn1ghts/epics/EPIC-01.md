@@ -3,6 +3,7 @@
 Status: Ready only after build bible merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-01-01 — Bootstrap and event config [Developer A]
+
 **User story:** As a platform operator or participant, I need bootstrap and event config so the event workflow is reliable and usable.
 
 **Owned paths:** config.py,api.py. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-01-02 — Landing and visual tokens [Developer B]
+
 **User story:** As a participant or authorized staff member, I need landing and visual tokens so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/landing.html,static/css/,static/assets/. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-01-03 — Clickable room shell [Developer B]
+
 **User story:** As a participant or authorized staff member, I need clickable room shell so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/shell.html,room.html,static/js/room.js. Do not edit the other developer's files.
@@ -42,9 +45,10 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-01-04 — Safe shell mounting and test fixture [Developer A]
+
 **User story:** As a platform operator or participant, I need safe shell mounting and test fixture so the event workflow is reliable and usable.
 
-**Owned paths:** __init__.py,projections.py,tests/kn1ghts/server/. Do not edit the other developer's files.
+**Owned paths:** **init**.py,projections.py,tests/kn1ghts/server/. Do not edit the other developer's files.
 
 **Implementation:** Register plugin blueprint and safe synthetic fixture configuration; scope routes; isolate fixture from production; run local stack.
 
@@ -55,6 +59,7 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-01-05 — Adapter and demo [Developer B]
+
 **User story:** As a participant or authorized staff member, I need adapter and demo so the event workflow is reliable and usable.
 
 **Owned paths:** static/js/api.js,tests/kn1ghts/ui/. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

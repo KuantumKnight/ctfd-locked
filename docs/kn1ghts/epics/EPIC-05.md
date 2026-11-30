@@ -3,6 +3,7 @@
 Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-05-01 — Artifact entitlement adapter [Developer A]
+
 **User story:** As a platform operator or participant, I need artifact entitlement adapter so the event workflow is reliable and usable.
 
 **Owned paths:** locked_adapter.py, existing Locked routes. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-05-02 — Runner instance and grant lifecycle [Developer A]
+
 **User story:** As a platform operator or participant, I need runner instance and grant lifecycle so the event workflow is reliable and usable.
 
 **Owned paths:** locked_adapter.py, existing Locked routes/jobs. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-05-03 — Artifact and instance controls [Developer B]
+
 **User story:** As a participant or authorized staff member, I need artifact and instance controls so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/dossier.html,static/js/resources.js. Do not edit the other developer's files.
@@ -42,6 +45,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-05-04 — Cache and storage integration [Developer A]
+
 **User story:** As a platform operator or participant, I need cache and storage integration so the event workflow is reliable and usable.
 
 **Owned paths:** policy.py,tests/kn1ghts/server/,deployment adapter. Do not edit the other developer's files.
@@ -55,6 +59,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-05-05 — Real resource parity demo [Developer B]
+
 **User story:** As a participant or authorized staff member, I need real resource parity demo so the event workflow is reliable and usable.
 
 **Owned paths:** tests/kn1ghts/ui/,static/js/api.js. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

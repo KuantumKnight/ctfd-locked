@@ -3,6 +3,7 @@
 Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-07-01 — Team and directory projection [Developer A]
+
 **User story:** As a platform operator or participant, I need team and directory projection so the event workflow is reliable and usable.
 
 **Owned paths:** phone.py,projections.py,api.py. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-07-02 — Phone team and directory tabs [Developer B]
+
 **User story:** As a participant or authorized staff member, I need phone team and directory tabs so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/phone.html,static/js/phone.js,static/css/phone.css. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-07-03 — Announcements and reads [Developer A]
+
 **User story:** As a platform operator or participant, I need announcements and reads so the event workflow is reliable and usable.
 
 **Owned paths:** models.py,migrations/,phone.py,jobs.py. Do not edit the other developer's files.
@@ -42,6 +45,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-07-04 — Inbox and notification badges [Developer B]
+
 **User story:** As a participant or authorized staff member, I need inbox and notification badges so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/phone.html,static/js/notifications.js. Do not edit the other developer's files.
@@ -55,6 +59,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-07-05 — Staff announcement UI and integrated demo [Developer B]
+
 **User story:** As a participant or authorized staff member, I need staff announcement ui and integrated demo so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/admin.html,static/js/announcements.js,tests/kn1ghts/ui/. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

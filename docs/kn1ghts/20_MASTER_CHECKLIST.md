@@ -1,5 +1,7 @@
 # Build checklist
+
 Use [GITHUB_PROJECT.md](GITHUB_PROJECT.md) and the 11 epic checklists for exactly 55 stories. Do not create a separate paperwork sprint.
+
 - [ ] EPIC-01 — Prototype + executable foundation: both developers' stories merged and demo verified.
 - [ ] EPIC-02 — Real authentication, teams and onboarding: both developers' stories merged and demo verified.
 - [ ] EPIC-03 — Mission model, waves and safe redaction: both developers' stories merged and demo verified.
@@ -11,4 +13,4 @@ Use [GITHUB_PROJECT.md](GITHUB_PROJECT.md) and the 11 epic checklists for exactl
 - [ ] EPIC-09 — Standings, wanted board and Fair Play: both developers' stories merged and demo verified.
 - [ ] EPIC-10 — Completion, outro and event closing: both developers' stories merged and demo verified.
 - [ ] EPIC-11 — Release candidate and mock CTF: both developers' stories merged and demo verified.
-Before production: no known critical security or integrity defect; direct native and Locked route matrix tested; team limit and concurrent score acceptance proven; actual event config approved; private storage and runner isolation verified; production-like load and backup/restore rehearsed; event lead signs off. If these fail, do not enable event feature. Evidence link and commit required for each epic.
+      Before production: no known critical security or integrity defect; direct native and Locked route matrix tested; team limit and concurrent score acceptance proven; actual event config approved; private storage and runner isolation verified; production-like load and backup/restore rehearsed; event lead signs off. If these fail, do not enable event feature. Evidence link and commit required for each epic.

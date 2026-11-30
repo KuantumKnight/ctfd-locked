@@ -3,6 +3,7 @@
 Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-08-01 — Author role and draft ownership [Developer A]
+
 **User story:** As a platform operator or participant, I need author role and draft ownership so the event workflow is reliable and usable.
 
 **Owned paths:** authors.py,policy.py,api.py. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-08-02 — Author editor [Developer B]
+
 **User story:** As a participant or authorized staff member, I need author editor so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/author.html,static/js/author.js. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-08-03 — Manifest and validation [Developer A]
+
 **User story:** As a platform operator or participant, I need manifest and validation so the event workflow is reliable and usable.
 
 **Owned paths:** authors.py,missions.py,models.py. Do not edit the other developer's files.
@@ -42,6 +45,7 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-08-04 — Preview and operator review UI [Developer B]
+
 **User story:** As a participant or authorized staff member, I need preview and operator review ui so the event workflow is reliable and usable.
 
 **Owned paths:** templates/kn1ghts/author.html,admin.html,static/js/preview.js. Do not edit the other developer's files.
@@ -55,6 +59,7 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-08-05 — Revision and publish integration [Developer A]
+
 **User story:** As a platform operator or participant, I need revision and publish integration so the event workflow is reliable and usable.
 
 **Owned paths:** commands.py,waves.py,tests/kn1ghts/server/. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

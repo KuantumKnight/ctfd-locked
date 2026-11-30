@@ -1,4 +1,5 @@
 # Sequential build board
+
 11 epics × five stories = 55 stories. These Markdown checklists are the canonical backlog; optional GitHub Issues/Project can mirror IDs, not duplicate sources of truth. No P0 planning-only epic. One active epic; both devs work in parallel within it and demo together.
 | Epic | Developer A stories | Developer B stories |
 |---|---|---|

@@ -3,6 +3,7 @@
 Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-11-01 — Full authorization and race suite [Developer A]
+
 **User story:** As a platform operator or participant, I need full authorization and race suite so the event workflow is reliable and usable.
 
 **Owned paths:** tests/kn1ghts/server/, CI owned by A. Do not edit the other developer's files.
@@ -16,6 +17,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-11-02 — Visual, accessibility and parity regression [Developer B]
+
 **User story:** As a participant or authorized staff member, I need visual, accessibility and parity regression so the event workflow is reliable and usable.
 
 **Owned paths:** tests/kn1ghts/ui/,static/. Do not edit the other developer's files.
@@ -29,6 +31,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-11-03 — Deployment and load/restore rehearsal [Developer A]
+
 **User story:** As a platform operator or participant, I need deployment and load/restore rehearsal so the event workflow is reliable and usable.
 
 **Owned paths:** deployment config, tests/kn1ghts/server/. Do not edit the other developer's files.
@@ -42,6 +45,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-11-04 — Participant and staff walkthrough [Developer B]
+
 **User story:** As a participant or authorized staff member, I need participant and staff walkthrough so the event workflow is reliable and usable.
 
 **Owned paths:** docs/kn1ghts/prototype/README.md, UI tests. Do not edit the other developer's files.
@@ -55,6 +59,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## EPIC-11-05 — Release candidate and go/no-go [Developer A]
+
 **User story:** As a platform operator or participant, I need release candidate and go/no-go so the event workflow is reliable and usable.
 
 **Owned paths:** deployment, release evidence. Do not edit the other developer's files.
@@ -68,4 +73,5 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 - [ ] Other developer reviews; merge only after checks pass.
 
 ## Epic demo and handoff
+
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.
