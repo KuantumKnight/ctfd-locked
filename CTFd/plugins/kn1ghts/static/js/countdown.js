@@ -25,7 +25,7 @@ export function showCountdown(container, event, onOpeningTime) {
           ? "Opening time reached. Waiting for event status."
           : event.state === "open"
             ? "EVENT OPEN"
-            : event.state === "ended" || event.state === "closed"
+            : event.state === "ended"
               ? "EVENT CLOSED"
               : "Check back for event status.";
       if (event.state === "upcoming") onOpeningTime();

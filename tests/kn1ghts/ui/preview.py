@@ -9,7 +9,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parents[3] / "CTFd/plugins/kn1ghts"
-STATIC_URL = "/plugins/kn1ghts/static"
+STATIC_URL = "/kn1ghts/static"
 ROUTES = {
     "auth.register": "/register",
     "auth.login": "/login",
@@ -19,15 +19,21 @@ ROUTES = {
 }
 
 
-def render(view):
+def render():
     env = Environment(
         loader=FileSystemLoader(ROOT / "templates"),
         autoescape=select_autoescape(),
     )
-    env.globals["url_for"] = ROUTES.__getitem__
-    return env.get_template(f"kn1ghts/{view}.html").render(
-        kn1ghts_static_url=STATIC_URL,
+
+    def url_for(endpoint, **kwargs):
+        if endpoint == "kn1ghts.static":
+            return f"{STATIC_URL}/{kwargs['filename']}"
+        return ROUTES[endpoint]
+
+    env.globals.update(
+        url_for=url_for, authed=lambda: False, registration_visible=lambda: True
     )
+    return env.get_template("kn1ghts/shell.html").render()
 
 
 def mock_bootstrap():
@@ -59,9 +65,8 @@ class Preview(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/room"):
-            view = "room" if path == "/room" else "landing"
-            self.send_content(render(view), "text/html")
+        if path in ("/", "/kn1ghts/"):
+            self.send_content(render(), "text/html")
         elif path == "/api/v1/kn1ghts/bootstrap":
             self.send_content(json.dumps(mock_bootstrap()), "application/json")
         elif path.startswith(STATIC_URL + "/"):
@@ -72,8 +77,8 @@ class Preview(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2 and sys.argv[1] in ("landing", "room"):
-        print(render(sys.argv[1]))
+    if sys.argv[1:] == ["--render"]:
+        print(render())
     else:
-        print("Synthetic preview: http://127.0.0.1:8002/ and /room", flush=True)
+        print("Synthetic preview: http://127.0.0.1:8002/kn1ghts/ and #room", flush=True)
         ThreadingHTTPServer(("127.0.0.1", 8002), Preview).serve_forever()

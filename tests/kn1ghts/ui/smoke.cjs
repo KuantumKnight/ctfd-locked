@@ -7,7 +7,8 @@ const { event, fixtureAdapter } = require("./bootstrap-mock.cjs");
 
 const plugin = path.resolve(__dirname, "../../../CTFd/plugins/kn1ghts");
 const origin = "http://kn1ghts.test";
-const staticPrefix = "/plugins/kn1ghts/static/";
+const entry = `${origin}/kn1ghts/`;
+const staticPrefix = "/kn1ghts/static/";
 const mime = {
   ".svg": "image/svg+xml",
   ".css": "text/css",
@@ -19,17 +20,10 @@ async function checkText(locator, pattern) {
 }
 
 async function main() {
-  const markup = Object.fromEntries(
-    ["landing", "room"].map((view) => [
-      view,
-      execFileSync(
-        process.env.KN1GHTS_PYTHON || "python3",
-        [path.join(__dirname, "preview.py"), view],
-        {
-          encoding: "utf8",
-        },
-      ),
-    ]),
+  const markup = execFileSync(
+    process.env.KN1GHTS_PYTHON || "python3",
+    [path.join(__dirname, "preview.py"), "--render"],
+    { encoding: "utf8" },
   );
   for (const width of [1440, 375]) {
     const browser = await chromium.launch({
@@ -50,10 +44,12 @@ async function main() {
       const fixture = fixtureAdapter();
       const errors = [];
       let breakArt = false;
+      let reads = 0;
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route(`${origin}/**`, async (route) => {
         const url = new URL(route.request().url());
         if (url.pathname === "/api/v1/kn1ghts/bootstrap") {
+          reads += 1;
           try {
             const data = await fixture.bootstrap();
             return route.fulfill({ json: { success: true, data } });
@@ -73,12 +69,12 @@ async function main() {
           });
         }
         return route.fulfill({
-          body: markup[url.pathname === "/room" ? "room" : "landing"],
+          body: markup,
           contentType: "text/html",
         });
       });
 
-      await page.goto(origin);
+      await page.goto(entry);
       await checkText(page.getByRole("timer"), /^1d 00:00:00$/);
       await checkText(page.locator("time"), /27 Dec 2026.*9:00.*IST/i);
       assert.equal(
@@ -109,8 +105,13 @@ async function main() {
       fixture.next = {
         data: { event: { ...event, server_now: event.start_at } },
       };
+      const readsBeforeZero = reads;
       await page.reload();
+      await page
+        .getByRole("button", { name: "Refresh event status" })
+        .waitFor();
       await checkText(page.getByRole("status"), /Waiting for event status/);
+      assert.equal(reads - readsBeforeZero, 2);
       assert(!(await page.getByRole("timer").isVisible()));
       fixture.next = { data: { event: { ...event, state: "open" } } };
       await page.reload();
@@ -130,7 +131,7 @@ async function main() {
       assert(await page.getByRole("link", { name: "Sign in" }).isVisible());
       breakArt = false;
 
-      await page.goto(`${origin}/room`);
+      await page.goto(`${entry}#room`);
       await page
         .locator("[data-bootstrap][aria-busy=false]")
         .waitFor({ state: "attached" });
@@ -167,7 +168,7 @@ async function main() {
         await page.getByRole("link", { name: "Back to room" }).click();
         await room.waitFor();
       }
-      await page.goto(`${origin}/room#phone`);
+      await page.goto(`${entry}#phone`);
       await page.getByRole("heading", { name: "Spy phone" }).waitFor();
       await page.keyboard.press("Escape");
       await room.waitFor();

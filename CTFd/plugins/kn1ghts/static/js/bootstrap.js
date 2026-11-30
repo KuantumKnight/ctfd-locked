@@ -7,7 +7,7 @@ export function mountBootstrap(container, adapter) {
   const parts = container.querySelectorAll("[data-countdown], [data-opening]");
   let stopCountdown = () => {};
 
-  async function load({ returnFocus = false } = {}) {
+  async function load({ returnFocus = false, refreshAtZero = true } = {}) {
     stopCountdown();
     for (const part of parts) part.hidden = true;
     status.textContent = "Loading event status…";
@@ -24,8 +24,14 @@ export function mountBootstrap(container, adapter) {
         status.textContent = "No event timing is available.";
       } else if (parts.length) {
         stopCountdown = showCountdown(container, event, () => {
-          retry.textContent = "Refresh event status";
-          retry.hidden = false;
+          if (refreshAtZero) {
+            // At most one automatic refresh for this countdown. The server may
+            // still report upcoming, in which case a manual refresh is offered.
+            queueMicrotask(() => load({ refreshAtZero: false }));
+          } else {
+            retry.textContent = "Refresh event status";
+            retry.hidden = false;
+          }
         });
       } else {
         status.textContent = "";

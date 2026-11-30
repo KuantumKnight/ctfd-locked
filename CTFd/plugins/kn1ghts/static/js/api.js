@@ -14,7 +14,7 @@ export function bootstrapData(payload) {
   if (
     !Number.isFinite(Date.parse(event.start_at)) ||
     !Number.isFinite(Date.parse(event.server_now)) ||
-    typeof event.state !== "string"
+    !["upcoming", "open", "ended"].includes(event.state)
   ) {
     throw new BootstrapError();
   }
