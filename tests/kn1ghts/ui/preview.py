@@ -60,7 +60,8 @@ class Preview(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path in ("/", "/room"):
-            self.send_content(render("room" if path == "/room" else "landing"), "text/html")
+            view = "room" if path == "/room" else "landing"
+            self.send_content(render(view), "text/html")
         elif path == "/api/v1/kn1ghts/bootstrap":
             self.send_content(json.dumps(mock_bootstrap()), "application/json")
         elif path.startswith(STATIC_URL + "/"):
