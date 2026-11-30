@@ -12,7 +12,9 @@ from CTFd.utils.security.csrf import generate_nonce
 from CTFd.utils.security.signing import hmac
 
 
-def login_user(user):
+def login_user(user, *, rotate=True):
+    if rotate:
+        session.regenerate()
     session["id"] = user.id
     session["nonce"] = generate_nonce()
     session["hash"] = hmac(user.password)

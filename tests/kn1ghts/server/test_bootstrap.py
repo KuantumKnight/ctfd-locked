@@ -60,8 +60,9 @@ def test_bootstrap_uses_native_session(app):
     }
     assert response.json["data"]["viewer"] == {
         "authenticated": True,
-        "mode": "native",
+        "mode": "immersive",
         "intro_state": "not_started",
+        "checkpoint": 0,
         "rules_required": True,
         "team_present": False,
     }

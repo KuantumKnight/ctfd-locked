@@ -233,6 +233,19 @@ def reset_password(data=None):
     return render_template("reset_password.html")
 
 
+def render_account_form(template, **context):
+    if not app.config.get("KN1GHTS_EVENT_ENABLED"):
+        return render_template(template, **context)
+
+    target = request.args.get("next")
+    if not target or not validators.is_safe_url(target):
+        target = url_for("kn1ghts.index")
+    context.pop("password", None)
+    return render_template(
+        [f"kn1ghts/{template}", template], auth_next=target, **context
+    )
+
+
 @auth.route("/register", methods=["POST", "GET"])
 @check_registration_visibility
 @ratelimit(method="POST", limit=10, interval=5)
@@ -364,7 +377,7 @@ def register():
             errors.append(_l("Please provide a valid bracket"))
 
         if len(errors) > 0:
-            return render_template(
+            return render_account_form(
                 "register.html",
                 errors=errors,
                 name=request.form["name"],
@@ -431,12 +444,14 @@ def register():
         )
         db.session.close()
 
+        if app.config.get("KN1GHTS_EVENT_ENABLED"):
+            return redirect(url_for("kn1ghts.index"))
         if is_teams_mode():
             return redirect(url_for("teams.private"))
 
         return redirect(url_for("challenges.listing"))
     else:
-        return render_template("register.html", errors=errors)
+        return render_account_form("register.html", errors=errors)
 
 
 @auth.route("/login", methods=["POST", "GET"])
@@ -465,7 +480,7 @@ def login():
                     errors.append(
                         "Preset admin user could not be created. Please contact an administrator"
                     )
-                    return render_template("login.html", errors=errors)
+                    return render_account_form("login.html", errors=errors)
 
         # Check if the user submitted an email address or a team name
         if validators.validate_email(name) is True:
@@ -479,10 +494,9 @@ def login():
                     "Your account was registered with a 3rd party authentication provider. "
                     "Please try logging in with a configured authentication provider."
                 )
-                return render_template("login.html", errors=errors)
+                return render_account_form("login.html", errors=errors)
 
             if user and verify_password(request.form["password"], user.password):
-                session.regenerate()
 
                 login_user(user)
                 log("logins", "[{date}] {ip} - {name} logged in", name=user.name)
@@ -503,16 +517,16 @@ def login():
                 )
                 errors.append("Your username or password is incorrect")
                 db.session.close()
-                return render_template("login.html", errors=errors)
+                return render_account_form("login.html", errors=errors)
         else:
             # This user just doesn't exist
             log("logins", "[{date}] {ip} - submitted invalid account information")
             errors.append("Your username or password is incorrect")
             db.session.close()
-            return render_template("login.html", errors=errors)
+            return render_account_form("login.html", errors=errors)
     else:
         db.session.close()
-        return render_template("login.html", errors=errors)
+        return render_account_form("login.html", errors=errors)
 
 
 @auth.route("/oauth")
@@ -651,7 +665,7 @@ def oauth_redirect():
                     error_for(endpoint="auth.login", message=size_error)
                     return redirect(url_for("auth.login"))
 
-                team.members.append(user)
+                user.team_id = team.id
                 db.session.commit()
 
             if user.oauth_id is None:

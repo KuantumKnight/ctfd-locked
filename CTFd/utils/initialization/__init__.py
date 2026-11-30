@@ -364,7 +364,7 @@ def init_request_processors(app):
                     abort(403, description="You have been banned from this CTF")
                 if user.team and user.team.banned:
                     abort(403, description="Your team has been banned from this CTF")
-                login_user(user)
+                login_user(user, rotate=False)
 
     @app.before_request
     def csrf():
