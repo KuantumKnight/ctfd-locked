@@ -42,13 +42,17 @@ async function main() {
   for (const width of [1440, 375]) {
     const browser = await chromium.launch({
       executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-      args: [
-        "--no-sandbox",
-        "--disable-dev-shm-usage",
-        "--no-zygote",
-        "--single-process",
-        "--no-proxy-server",
-      ],
+      // Single-process Chromium can close during live navigation on Windows.
+      args:
+        process.platform === "win32"
+          ? []
+          : [
+              "--no-sandbox",
+              "--disable-dev-shm-usage",
+              "--no-zygote",
+              "--single-process",
+              "--no-proxy-server",
+            ],
     });
     try {
       const page = await browser.newPage({
