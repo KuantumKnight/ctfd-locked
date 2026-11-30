@@ -3,31 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Detective room · KN1GHTS</title>
-    {% set static_base = kn1ghts_static_url | default('/plugins/kn1ghts/static') %}
-    <link rel="stylesheet" href="{{ static_base }}/css/agency.css" />
-    <link rel="stylesheet" href="{{ static_base }}/css/room.css" />
-    <script type="module" src="{{ static_base }}/js/bootstrap.js"></script>
-    <script type="module" src="{{ static_base }}/js/room.js"></script>
+    <title>KN1GHTS Agency</title>
+    <link rel="icon" href="{{ url_for('kn1ghts.static', filename='assets/badge.svg') }}" />
+    <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
+    <script type="module" src="{{ url_for('kn1ghts.static', filename='js/bootstrap.js') }}"></script>
   </head>
   <body>
-    <a class="skip-link action" href="#room-content">Skip to content</a>
-    <header class="masthead">
-      <div class="topbar">
-        <a class="wordmark" href="#room" aria-label="KN1GHTS detective room">KN1GHTS</a>
-        <nav aria-label="Main navigation">
-          <a href="#room" data-nav="room">Room</a>
-          <a href="#missions" data-nav="missions">Missions</a>
-          <a href="#phone" data-nav="phone">Phone</a>
-          <a href="{{ url_for('scoreboard.listing') }}">Standings</a>
-          <a href="#board" data-nav="board">Fair Play</a>
-          <a href="#mode" data-nav="mode">Mode</a>
-          <a href="{{ url_for('auth.logout') }}">Sign out</a>
-        </nav>
-      </div>
-    </header>
-    <main class="room-main" id="room-content" tabindex="-1">
-      {% block content %}{% endblock %}
+    <main id="main">
+      {% include "kn1ghts/landing.html" %}
     </main>
   </body>
 </html>
