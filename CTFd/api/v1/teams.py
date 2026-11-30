@@ -460,7 +460,7 @@ class TeamMembers(Resource):
         user_id = data.get("user_id")
         user = Users.query.filter_by(id=user_id).first_or_404()
         if user.team_id is None:
-            team.members.append(user)
+            user.team_id = team.id
             db.session.commit()
         else:
             return (

@@ -482,7 +482,6 @@ def login():
                 return render_template("login.html", errors=errors)
 
             if user and verify_password(request.form["password"], user.password):
-                session.regenerate()
 
                 login_user(user)
                 log("logins", "[{date}] {ip} - {name} logged in", name=user.name)
@@ -651,7 +650,7 @@ def oauth_redirect():
                     error_for(endpoint="auth.login", message=size_error)
                     return redirect(url_for("auth.login"))
 
-                team.members.append(user)
+                user.team_id = team.id
                 db.session.commit()
 
             if user.oauth_id is None:

@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from flask import current_app
 from flask.json.tag import TaggedJSONSerializer
 from flask.sessions import SessionInterface, SessionMixin
 from itsdangerous import BadSignature, want_bytes
@@ -32,7 +33,8 @@ class CachedSession(CallbackDict, SessionMixin):
         self.modified = False
 
     def regenerate(self):
-        cache.delete(self.sid)
+        if self.sid is not None:
+            cache.delete(current_app.session_interface.key_prefix + self.sid)
 
         # Empty current sid and mark modified so the interface will give it a new one.
         self.sid = None
