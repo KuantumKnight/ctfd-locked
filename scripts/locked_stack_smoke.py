@@ -116,10 +116,24 @@ def web_evidence(grant, ca):
             check=True,
             capture_output=True,
         )
+        evidence_path = Path(directory) / "evidence.json"
         evidence = subprocess.run(
-            common + [grant["gateway"] + "/evidence"], check=True, capture_output=True
+            common
+            + [
+                "--output",
+                str(evidence_path),
+                "--write-out",
+                "%{http_code}",
+                grant["gateway"] + "/evidence",
+            ],
+            capture_output=True,
         )
-        return solve_records(json.loads(evidence.stdout))
+        if evidence.returncode:
+            raise RuntimeError(
+                "Gateway evidence request failed with HTTP "
+                + (evidence.stdout.decode(errors="replace") or "unknown")
+            )
+        return solve_records(json.loads(evidence_path.read_bytes()))
 
 
 def main():

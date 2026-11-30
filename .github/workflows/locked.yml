@@ -78,7 +78,7 @@ jobs:
           docker compose --env-file .env.locked \
             -f compose.locked.yml \
             --profile runner logs \
-            --no-color --tail=300 ctfd db
+            --no-color --tail=300 ctfd db runner gateway
 
       - name: Clean up disposable test stack
         if: always()
