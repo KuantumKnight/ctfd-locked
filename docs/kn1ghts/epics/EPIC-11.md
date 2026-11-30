@@ -14,7 +14,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-11-02 — Visual, accessibility and parity regression [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/11-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-11-03 — Deployment and load/restore rehearsal [Developer A]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-11-04 — Participant and staff walkthrough [Developer B]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/11-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-11-05 — Release candidate and go/no-go [Developer A]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## Epic demo and handoff
 

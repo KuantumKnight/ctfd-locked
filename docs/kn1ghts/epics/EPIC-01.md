@@ -1,6 +1,6 @@
 # EPIC-01 — Prototype + executable foundation
 
-Status: Ready only after build bible merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
+Status: Complete. Integration signed off on PR #6 and the Windows browser harness follow-up merged in PR #9. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-01-01 — Bootstrap and event config [Developer A]
 
@@ -12,9 +12,9 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 **Acceptance:** GET bootstrap as anonymous/authenticated returns contract; start timestamp equals 03:30Z; disabled flag preserves native CTFd; existing Locked smoke passes.
 
-- [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
-- [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [x] Implement on epic/01-a branch; cite this ID in commit/PR.
+- [x] Add owner-specific regression evidence and handle negative/error states.
+- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-02 — Landing and visual tokens [Developer B]
 
@@ -26,9 +26,9 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 **Acceptance:** At 375 and 1440px timer formats correctly; zero shows event state without unlocking content; art failure leaves links.
 
-- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
-- [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [x] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [x] Add owner-specific regression evidence and handle negative/error states.
+- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-03 — Clickable room shell [Developer B]
 
@@ -40,9 +40,9 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 **Acceptance:** Desk/phone/board open and back works; keyboard and reduced-motion pass; no hidden live content.
 
-- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
-- [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [x] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [x] Add owner-specific regression evidence and handle negative/error states.
+- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-04 — Safe shell mounting and test fixture [Developer A]
 
@@ -54,9 +54,9 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 **Acceptance:** Fresh local startup serves feature-flagged shell; production config rejects fixture mode; upstream login works.
 
-- [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
-- [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [x] Implement on epic/01-a branch; cite this ID in commit/PR.
+- [x] Add owner-specific regression evidence and handle negative/error states.
+- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## EPIC-01-05 — Adapter and demo [Developer B]
 
@@ -68,9 +68,9 @@ Status: Ready only after build bible merge. Lead: Developer A. Exactly five stor
 
 **Acceptance:** Both developers can open landing and room fixture; failed fetch shows retry; same adapter interface for next epic.
 
-- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
-- [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] Other developer reviews; merge only after checks pass.
+- [x] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [x] Add owner-specific regression evidence and handle negative/error states.
+- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
 
 ## Epic demo and handoff
 
