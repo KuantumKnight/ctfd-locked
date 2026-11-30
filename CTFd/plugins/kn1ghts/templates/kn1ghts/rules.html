@@ -1,0 +1,52 @@
+<dialog class="briefing-dialog" data-onboarding data-nonce="{{ Session.nonce }}" data-native-url="{{ url_for('challenges.listing') }}" data-sign-in-url="{{ url_for('auth.login', next=url_for('kn1ghts.index')) }}" aria-labelledby="briefing-heading">
+  <div class="briefing-inner">
+    <h1 id="briefing-heading" data-briefing-heading tabindex="-1">Agency briefing</h1>
+    <p data-briefing-status role="status">Checking your agency access…</p>
+
+    <section class="badge-entry" data-badge-entry tabindex="-1" hidden>
+      <div class="badge-reader" aria-hidden="true">
+        <span data-badge-scan></span>
+        <img src="{{ url_for('kn1ghts.static', filename='assets/badge.svg') }}" alt="" width="112" height="112" />
+      </div>
+      <div class="agency-door" aria-hidden="true"><span data-agency-door></span><span data-agency-door></span></div>
+      <p data-badge-status role="status"></p>
+    </section>
+
+    <section class="director-briefing" data-director hidden>
+      <div class="briefing-nav-preview" aria-hidden="true">Room · Missions · Phone · Standings · Fair Play · Mode</div>
+      <div class="briefing-scene" data-briefing-scene aria-hidden="true">
+        <img src="{{ url_for('kn1ghts.static', filename='assets/room.svg') }}" alt="" width="1440" height="900" />
+        <span class="scene-focus"></span>
+      </div>
+      <div class="director-dialogue">
+        <img src="{{ url_for('kn1ghts.static', filename='assets/director.svg') }}" alt="" width="84" height="84" />
+        <div>
+          <p class="eyebrow">Director</p>
+          <p data-director-line aria-live="polite"></p>
+        </div>
+      </div>
+      <details class="briefing-transcript">
+        <summary>Read the director’s transcript</summary>
+        <ol data-director-transcript></ol>
+      </details>
+      <div class="briefing-actions">
+        <button type="button" class="action primary" data-intro-next>Next</button>
+        <button type="button" class="action" data-intro-skip>Skip introduction</button>
+        <button type="button" class="action" data-intro-native>Use native CTFd</button>
+      </div>
+    </section>
+
+    <section data-rules-panel hidden>
+      <div class="rules-body" data-rules-body tabindex="0" role="region" aria-label="Active event rules"></div>
+      <div class="briefing-actions">
+        <button type="button" class="action primary" data-rules-accept>I accept</button>
+        <button type="button" class="action" data-rules-close hidden>Close</button>
+      </div>
+    </section>
+
+    <div class="briefing-actions">
+      <button type="button" class="action" data-briefing-retry hidden>Retry</button>
+      <a class="action" data-briefing-login href="{{ url_for('auth.login', next=url_for('kn1ghts.index')) }}" hidden>Sign in again</a>
+    </div>
+  </div>
+</dialog>

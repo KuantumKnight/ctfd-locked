@@ -32,6 +32,9 @@ export function bootstrapData(payload) {
             authenticated: true,
             mode: viewer.mode,
             intro_state: viewer.intro_state,
+            ...(Number.isInteger(viewer.checkpoint) && {
+              checkpoint: viewer.checkpoint,
+            }),
             rules_required: viewer.rules_required,
             team_present: viewer.team_present,
           }

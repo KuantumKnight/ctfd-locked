@@ -6,20 +6,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from flask import render_template
+from flask import render_template, session
 
 from tests.helpers import create_ctfd, destroy_ctfd
 
 
 def main():
     template = sys.argv[1]
-    if template not in {"login", "register"}:
-        raise ValueError("Choose login or register")
+    if template not in {"login", "register", "onboarding"}:
+        raise ValueError("Choose login, register, or onboarding")
     os.environ["KN1GHTS_ENABLED"] = "true"
     app = create_ctfd(enable_plugins=True)
     try:
         with app.test_request_context():
-            print(render_template(f"kn1ghts/{template}.html"))
+            if template == "onboarding":
+                app.jinja_env.globals["authed"] = lambda: True
+                session["nonce"] = "ui-fixture-nonce"
+                print(render_template("kn1ghts/shell.html", kn1ghts_onboarding=True))
+            else:
+                print(render_template(f"kn1ghts/{template}.html"))
     finally:
         destroy_ctfd(app)
 
