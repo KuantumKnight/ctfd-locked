@@ -57,10 +57,10 @@ def test_onboarding_persists_and_rules_revisions_require_explicit_ack(app, tmp_p
         == 409
     )
     for _ in range(2):
-        result = mutate(client, "/intro", {"action": "advance", "checkpoint": 1})
-        assert result.json["data"] == {"intro_state": "in_progress", "checkpoint": 1}
+        result = mutate(client, "/intro", {"action": "advance", "checkpoint": 0})
+        assert result.json["data"] == {"intro_state": "in_progress", "checkpoint": 0}
     result = mutate(client, "/intro", {"action": "skip"})
-    assert result.json["data"] == {"intro_state": "skipped", "checkpoint": 1}
+    assert result.json["data"] == {"intro_state": "skipped", "checkpoint": 0}
     assert viewer(client)["rules_required"] is True
     assert mutate(client, "/preferences", {"mode": "native"}, method="PATCH").json[
         "data"
@@ -83,7 +83,7 @@ def test_onboarding_persists_and_rules_revisions_require_explicit_ack(app, tmp_p
     assert viewer(client) == {
         "authenticated": True,
         "intro_state": "skipped",
-        "checkpoint": 1,
+        "checkpoint": 0,
         "mode": "native",
         "rules_required": False,
         "team_present": False,
@@ -104,7 +104,7 @@ def test_accepting_rules_does_not_complete_intro(app, tmp_path):
     client = login_as_user(app)
     assert mutate(client, "/rules/accept", {"revision_id": revision}).status_code == 200
     assert viewer(client)["intro_state"] == "not_started"
-    for checkpoint in range(1, 7):
+    for checkpoint in range(6):
         assert (
             mutate(
                 client, "/intro", {"action": "advance", "checkpoint": checkpoint}
@@ -113,7 +113,7 @@ def test_accepting_rules_does_not_complete_intro(app, tmp_path):
         )
     assert mutate(client, "/intro", {"action": "complete"}).json["data"] == {
         "intro_state": "completed",
-        "checkpoint": 6,
+        "checkpoint": 5,
     }
     assert (
         mutate(client, "/intro", {"action": "skip"}).json["data"]["intro_state"]
@@ -131,7 +131,7 @@ def test_concurrent_ack_and_intro_advance_are_idempotent(app, tmp_path):
 
     def advance_and_accept(client):
         barrier.wait(timeout=10)
-        progress = mutate(client, "/intro", {"action": "advance", "checkpoint": 1})
+        progress = mutate(client, "/intro", {"action": "advance", "checkpoint": 0})
         barrier.wait(timeout=10)
         accepted = mutate(client, "/rules/accept", {"revision_id": revision})
         return progress.json["data"], accepted.json["data"]
@@ -139,6 +139,6 @@ def test_concurrent_ack_and_intro_advance_are_idempotent(app, tmp_path):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(advance_and_accept, clients))
     assert results == [
-        ({"intro_state": "in_progress", "checkpoint": 1}, {"accepted": True}),
-        ({"intro_state": "in_progress", "checkpoint": 1}, {"accepted": True}),
+        ({"intro_state": "in_progress", "checkpoint": 0}, {"accepted": True}),
+        ({"intro_state": "in_progress", "checkpoint": 0}, {"accepted": True}),
     ]

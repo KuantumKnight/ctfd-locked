@@ -16,7 +16,7 @@ from CTFd.plugins.kn1ghts.onboarding import (
 from CTFd.utils.user import get_current_user
 
 api = Blueprint("kn1ghts_api", __name__, url_prefix="/api/v1/kn1ghts")
-LAST_CHECKPOINT = 6
+LAST_CHECKPOINT = 5
 
 
 def failure(status, code, message):
@@ -148,7 +148,7 @@ def intro():
     checkpoint = request.json.get("checkpoint")
     if action not in ("advance", "skip", "complete") or (
         action == "advance"
-        and (type(checkpoint) is not int or not 1 <= checkpoint <= LAST_CHECKPOINT)
+        and (type(checkpoint) is not int or not 0 <= checkpoint <= LAST_CHECKPOINT)
     ):
         return failure(
             422, "invalid_input", "Supply a valid intro action and checkpoint."
@@ -160,7 +160,9 @@ def intro():
             row.intro_state = "skipped"
         elif action == "complete" and row.checkpoint == LAST_CHECKPOINT:
             row.intro_state = "completed"
-        elif action == "advance" and checkpoint == row.checkpoint + 1:
+        elif action == "advance" and checkpoint == (
+            0 if row.intro_state == "not_started" else row.checkpoint + 1
+        ):
             row.checkpoint = checkpoint
             row.intro_state = "in_progress"
         elif action == "complete" or checkpoint > row.checkpoint:
