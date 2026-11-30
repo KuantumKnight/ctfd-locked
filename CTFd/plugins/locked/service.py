@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from flask import abort, current_app, g, has_request_context
 from sqlalchemy import func
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 
 from CTFd.models import Challenges, Solves, Teams, Users, db
 from CTFd.utils import get_config
@@ -180,18 +181,18 @@ def assignment(team, challenge):
 
 
 def restriction(team_id):
-    # Locking reads see the latest committed state even under MariaDB's
-    # default REPEATABLE READ, after waiting for the team's serialization lock.
-    row = (
-        Restriction.query.filter_by(team_id=team_id)
-        .populate_existing()
-        .with_for_update()
-        .first()
-    )
-    if not row:
-        row = Restriction(team_id=team_id)
-        db.session.add(row)
-        db.session.flush()
+    query = Restriction.query.filter_by(team_id=team_id)
+    if db.session.get(Restriction, team_id) is None:
+        if db.engine.dialect.name == "mysql":
+            # Avoid next-key gap locks when first requests create different teams' rows.
+            insert = mysql_insert(Restriction).values(team_id=team_id)
+            db.session.execute(
+                insert.on_duplicate_key_update(team_id=insert.inserted.team_id)
+            )
+        else:
+            db.session.add(Restriction(team_id=team_id))
+            db.session.flush()
+    row = query.populate_existing().with_for_update().one()
     if row.until and row.until <= utcnow():
         row.reset_at = row.until
         row.reset_event_id = (
