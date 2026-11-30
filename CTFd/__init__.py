@@ -264,9 +264,8 @@ def create_app(config="CTFd.config.Config"):
             # database (each connection, including db creation, is a new db).
             # https://docs.sqlalchemy.org/en/13/dialects/sqlite.html#foreign-key-support
             from sqlalchemy import event
-            from sqlalchemy.engine import Engine
 
-            @event.listens_for(Engine, "connect")
+            @event.listens_for(db.engine, "connect")
             def set_sqlite_pragma(dbapi_connection, connection_record):
                 cursor = dbapi_connection.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")

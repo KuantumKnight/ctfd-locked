@@ -1,11 +1,15 @@
+from unittest.mock import patch
+
 import pytest
+from jinja2 import DictLoader, TemplateNotFound
 
 from CTFd import create_app
 from CTFd.config import TestingConfig
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user
 
 
-def test_shell_mount_on_fresh_setup(monkeypatch):
+@pytest.mark.parametrize("template_installed", [False, True])
+def test_shell_mount_on_fresh_setup(monkeypatch, template_installed):
     class PreviewConfig(TestingConfig):
         KN1GHTS_LOCAL_PREVIEW = True
 
@@ -13,7 +17,20 @@ def test_shell_mount_on_fresh_setup(monkeypatch):
     app = create_ctfd(enable_plugins=True, config=PreviewConfig)
     try:
         client = app.test_client()
-        assert client.get("/kn1ghts/").status_code == 404
+        if template_installed:
+            monkeypatch.setattr(
+                app.blueprints["kn1ghts"],
+                "jinja_loader",
+                DictLoader({"kn1ghts/shell.html": "Installed shell"}),
+            )
+            assert client.get("/kn1ghts/").data == b"Installed shell"
+        with patch(
+            "CTFd.plugins.kn1ghts.projections.render_template",
+            side_effect=TemplateNotFound("kn1ghts/shell.html"),
+        ) as render:
+            assert client.get("/kn1ghts/").status_code == 404
+            render.assert_called_once_with("kn1ghts/shell.html")
+        app.jinja_env.cache.clear()
         app.overridden_templates[
             "kn1ghts/shell.html"
         ] = '<a href="{{ url_for("auth.login") }}">Sign in</a>'

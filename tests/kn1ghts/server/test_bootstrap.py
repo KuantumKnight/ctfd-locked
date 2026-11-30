@@ -49,6 +49,15 @@ def test_bootstrap_uses_native_session(app):
     client = login_as_user(app, name="admin")
     response = client.get(URL)
     assert response.cache_control.no_store
+    assert set(response.json) == {"success", "data"}
+    assert set(response.json["data"]) == {"event", "viewer"}
+    assert set(response.json["data"]["event"]) == {
+        "name",
+        "start_at",
+        "end_at",
+        "server_now",
+        "state",
+    }
     assert response.json["data"]["viewer"] == {
         "authenticated": True,
         "mode": "native",
