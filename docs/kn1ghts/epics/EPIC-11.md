@@ -1,59 +1,71 @@
-# EPIC-11 · Author customization and outro
+# EPIC-11 — Release candidate and mock CTF
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-02, EPIC-05, EPIC-08
+Status: Ready only after EPIC-10 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-11-01 — Full authorization and race suite [Developer A]
+**User story:** As a platform operator or participant, I need full authorization and race suite so the event workflow is reliable and usable.
 
-Enable reviewed event content packages, narrative checkpoints and a completion-gated outro.
+**Owned paths:** tests/kn1ghts/server/, CI owned by A. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Run existing Locked regressions plus route matrix, session/team/wave/stage/asset/grant/cache/concurrency and XSS tests on production-like DB.
 
-[Mission System](../04_MISSION_SYSTEM.md) · [Interface Design](../08_INTERFACE_DESIGN.md) · [Visual Novel](../10_VISUAL_NOVEL.md) · [Author Guidelines](../14_AUTHOR_GUIDELINES.md) · [Asset Manifest](../15_ASSET_MANIFEST.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Master Checklist](../20_MASTER_CHECKLIST.md)
+**Acceptance:** No known bypass/leak/double score; failures block promotion; attach sanitized results and commit.
 
-## Implementation issues
+- [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-11-01
+## EPIC-11-02 — Visual, accessibility and parity regression [Developer B]
+**User story:** As a participant or authorized staff member, I need visual, accessibility and parity regression so the event workflow is reliable and usable.
 
-Define author-facing content schema, manifest validation and preview workflow with explicit assets and localization fallbacks.
+**Owned paths:** tests/kn1ghts/ui/,static/. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Run mobile/desktop keyboard, reduced motion, failure cases, both modes and asset review; fix within owned paths.
 
-### EPIC-11-02
+**Acceptance:** Complete solve and staff workflows without blocked core action; no secrets in builds; no console errors.
 
-Implement visual novel scene rendering, optional branches, transcript, skip and saved checkpoints with revision migration rules.
+- [ ] Implement on epic/11-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-11-03 — Deployment and load/restore rehearsal [Developer A]
+**User story:** As a platform operator or participant, I need deployment and load/restore rehearsal so the event workflow is reliable and usable.
 
-### EPIC-11-03
+**Owned paths:** deployment config, tests/kn1ghts/server/. Do not edit the other developer's files.
 
-Gate outro content by the shared completion and publication policy. Provide a compact completion summary and safe fallback when the scene is missing.
+**Implementation:** Use platform/runner separation, TLS, private storage, secrets, resource limits, monitoring; measure realistic peak and restore.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Document capacity thresholds and observed latency/error rates; restore reconciles scores/revisions; rollback tested.
 
-### EPIC-11-04
+- [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Rehearse a complete author submission, review, approval and staged publication with sample content and inaccessible-resource fixtures.
+## EPIC-11-04 — Participant and staff walkthrough [Developer B]
+**User story:** As a participant or authorized staff member, I need participant and staff walkthrough so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** docs/kn1ghts/prototype/README.md, UI tests. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Run mock registration, intro/rules, wave, solve, resources, phone, appeals, outro with synthetic teams; log defects.
 
-- [ ] A reviewer can create and preview a valid package, reject missing or restricted references, and observe the outro only once the player is eligible.
+**Acceptance:** Both developers can reproduce all screens and fallback; no unresolved functional blockers.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/11-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-11-05 — Release candidate and go/no-go [Developer A]
+**User story:** As a platform operator or participant, I need release candidate and go/no-go so the event workflow is reliable and usable.
 
-- [ ] Validate a content package with a missing asset, an unreachable exit and a scene gated by a future wave.
-- [ ] Resume a scene checkpoint across an approved revision mapping and exercise the fallback when mapping is absent.
-- [ ] Verify that the eligible player can skip to a readable completion summary without changing solve state.
+**Owned paths:** deployment, release evidence. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Resolve mandatory config, review permissions and operational roles, finalize immutable candidate, obtain organizer approval; keep feature flag until signoff.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** All 55 stories verified; production config approved; no known critical/security integrity defects; rehearsal and rollback evidence linked.
+
+- [ ] Implement on epic/11-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

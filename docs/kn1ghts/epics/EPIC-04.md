@@ -1,63 +1,71 @@
-# EPIC-04 · Anti-cheat and Fair Play
+# EPIC-04 — Sequential challenge progression and scores
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-01, EPIC-03
+Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-04-01 — Authoritative stage policy [Developer A]
+**User story:** As a platform operator or participant, I need authoritative stage policy so the event workflow is reliable and usable.
 
-Give event staff a privacy-conscious workflow for integrity review, proportionate rate controls and auditable enforcement.
+**Owned paths:** progression.py,policy.py. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Resolve team and earlier accepted required stages; map native challenge refs; deny direct future stage actions.
 
-[Threat Model](../03_THREAT_MODEL.md) · [Challenge Progression](../06_CHALLENGE_PROGRESSION.md) · [Leaderboard](../12_LEADERBOARD.md) · [Fair Play](../13_FAIR_PLAY.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Security Testing](../17_SECURITY_TESTING.md) · [Event Runbook](../19_EVENT_RUNBOOK.md)
+**Acceptance:** Only first eligible stage; after accepted solve next only; two teammates share state.
 
-## Implementation issues
+- [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-04-01
+## EPIC-04-02 — Native attempt integration [Developer A]
+**User story:** As a platform operator or participant, I need native attempt integration so the event workflow is reliable and usable.
 
-Publish rules and define evidence fields, access, retention, handling of shared-network participants and contest appeals.
+**Owned paths:** progression.py, existing challenges API adapter. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Use CTFd flag verification and Locked team assignment; transaction ordering, idempotency, restriction and rate enforcement.
 
-### EPIC-04-02
+**Acceptance:** Concurrent correct submits produce one score; incorrect no progression; duplicate stable; denied no write.
 
-Add rate enforcement around supported actions plus correlation IDs and sanitized activity events.
+- [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-04-03 — Challenge view and submit [Developer B]
+**User story:** As a participant or authorized staff member, I need challenge view and submit so the event workflow is reliable and usable.
 
-### EPIC-04-03
+**Owned paths:** templates/kn1ghts/dossier.html,static/js/challenge.js. Do not edit the other developer's files.
 
-Build investigator case review with evidence, severity, reviewer, rule citation, status and outcome. Add a separate approval step for sanctions under the proposed policy.
+**Implementation:** Render current challenge, permitted hints/resources, flag input, pending/result, refresh progress; avoid submission echo.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Correct/incorrect/already solved/429/reconnect states; no double-click score; keyboard works.
 
-### EPIC-04-04
+- [ ] Implement on epic/04-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Integrate reversible score consequences with CTFd and reconcile live and frozen standings according to approved rules.
+## EPIC-04-04 — Native route coverage [Developer A]
+**User story:** As a platform operator or participant, I need native route coverage so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** native adapters,tests/kn1ghts/server/. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Apply entitlement to list/detail/attempt/hints/files/solutions/ratings/unlocks as applicable; map staff exemption.
 
-- [ ] Rehearse a candidate alert, a false positive, an approved adjustment and an appeal. Confirm score updates, staff permissions and audit evidence.
+**Acceptance:** Direct native APIs cannot reveal future content or mutate progress; existing score regression passes.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-04-05 — Native and immersive parity demo [Developer B]
+**User story:** As a participant or authorized staff member, I need native and immersive parity demo so the event workflow is reliable and usable.
 
-- [ ] Use several teams sharing a network and verify legitimate activity does not create automatic sanctions.
-- [ ] Verify that case evidence and exports are restricted to the assigned staff roles and redact submitted flag data.
-- [ ] Run an appeal reversal and compare sanction history, live standings and frozen public projection.
+**Owned paths:** static/js/api.js,tests/kn1ghts/ui/. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Wire same authoritative attempt/progress in both modes; native UI remains native; test mode switch mid-case.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** Solve stages 1–2 across modes, same score and stage, locked details not prefetched.
 
-## Reuse existing review and restriction mechanisms
+- [ ] Implement on epic/04-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Trace the [Locked operator workflow](../../LOCKED.md) and the existing [Fair Play tests](../../../tests/locked/test_fair_play.py) before adding event-specific controls. Implement additions through existing incident, restriction, decision and appeal paths where they preserve behavior. Verify temporary restriction expiry and explicit staff release, as well as reviewed public decisions and appeal handling.
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

@@ -1,63 +1,71 @@
-# EPIC-01 · Repository audit and foundation
+# EPIC-01 — Prototype + executable foundation
 
-- **Proposed status** Backlog
-- **Dependencies** None
+Status: Ready only after build bible merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-01-01 — Bootstrap and event config [Developer A]
+**User story:** As a platform operator or participant, I need bootstrap and event config so the event workflow is reliable and usable.
 
-Establish a repeatable CTFd baseline and select supported extension boundaries before introducing event behavior.
+**Owned paths:** config.py,api.py. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Add feature-flagged public bootstrap using UTC server clock; fixture event start and safe viewer shape, no challenge data; wire plugin in existing loader.
 
-[Master Specification](../00_MASTER_SPECIFICATION.md) · [Non Negotiable Rules](../01_NON_NEGOTIABLE_RULES.md) · [System Architecture](../02_SYSTEM_ARCHITECTURE.md) · [Threat Model](../03_THREAT_MODEL.md) · [Security Testing](../17_SECURITY_TESTING.md) · [Deployment](../18_DEPLOYMENT.md)
+**Acceptance:** GET bootstrap as anonymous/authenticated returns contract; start timestamp equals 03:30Z; disabled flag preserves native CTFd; existing Locked smoke passes.
 
-## Implementation issues
+- [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-01-01
+## EPIC-01-02 — Landing and visual tokens [Developer B]
+**User story:** As a participant or authorized staff member, I need landing and visual tokens so the event workflow is reliable and usable.
 
-Inventory the checkout, upstream revision, fork changes and build inputs. Record a path and reviewer for each extension point.
+**Owned paths:** templates/kn1ghts/landing.html,static/css/,static/assets/. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Port reference agency art, countdown and registration/sign-in links; no auth simulation outside prototype; responsive layout.
 
-### EPIC-01-02
+**Acceptance:** At 375 and 1440px timer formats correctly; zero shows event state without unlocking content; art failure leaves links.
 
-Trace authentication, challenge listing, details, resource delivery, score writes, leaderboard, admin actions and scheduled jobs from entry point to persistence.
+- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-01-03 — Clickable room shell [Developer B]
+**User story:** As a participant or authorized staff member, I need clickable room shell so the event workflow is reliable and usable.
 
-### EPIC-01-03
+**Owned paths:** templates/kn1ghts/shell.html,room.html,static/js/room.js. Do not edit the other developer's files.
 
-Run the baseline locally with synthetic data and record setup, current test results and known failures with exact commands.
+**Implementation:** Build room art hotspots and top nav with fixture routes, keyboard focus and native-mode placeholder; mock data explicitly labeled.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Desk/phone/board open and back works; keyboard and reduced-motion pass; no hidden live content.
 
-### EPIC-01-04
+- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Write an architecture decision for plugin/theme boundaries, database transaction support, scoring identity and private file delivery. Make migration and rollback assumptions explicit.
+## EPIC-01-04 — Safe shell mounting and test fixture [Developer A]
+**User story:** As a platform operator or participant, I need safe shell mounting and test fixture so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** __init__.py,projections.py,tests/kn1ghts/server/. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Register plugin blueprint and safe synthetic fixture configuration; scope routes; isolate fixture from production; run local stack.
 
-- [ ] Deliver a route and scoring writer inventory, a reproducible baseline and a staging promotion checklist. A reviewer can connect each proposed control to a verified extension point.
+**Acceptance:** Fresh local startup serves feature-flagged shell; production config rejects fixture mode; upstream login works.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/01-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-01-05 — Adapter and demo [Developer B]
+**User story:** As a participant or authorized staff member, I need adapter and demo so the event workflow is reliable and usable.
 
-- [ ] Baseline builds in a fresh checkout with seed data; a reviewer can reproduce it from the pinned revision.
-- [ ] Route catalog records owner, authorization point, read or write behavior, native counterpart and evidence for each surface.
-- [ ] Compare existing plugin behavior and supported database constraints before choosing the migration and transaction path.
+**Owned paths:** static/js/api.js,tests/kn1ghts/ui/. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Implement mock and real bootstrap adapter with loading/error states; wire shell to A endpoint; record demo.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** Both developers can open landing and room fixture; failed fetch shows retry; same adapter interface for next epic.
 
-## Audit starting points
+- [ ] Implement on epic/01-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Start with the verified baseline in the [master specification](../00_MASTER_SPECIFICATION.md) and the integration table in [system architecture](../02_SYSTEM_ARCHITECTURE.md). Record route, actor, existing authorization function, new wave/stage policy location and regression fixture for each candidate integration. Keep public standings and the Fair Play Record in the inventory alongside private artifacts and instance grants.
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

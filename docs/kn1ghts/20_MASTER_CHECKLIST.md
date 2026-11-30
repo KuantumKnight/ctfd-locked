@@ -1,27 +1,14 @@
-# Master checklist
-
-## Design and repository
-
-- [ ] CTFd revision and fork delta inventory reviewed.
-- [ ] All routes, assets and scoring writers have an owner and authorization strategy.
-- [ ] Event mode, rules and release policies are approved and documented.
-
-## Implementation
-
-- [ ] Mission revisions, wave schedule, redaction and withdrawal pass contract tests.
-- [ ] Sequential authorization and atomic scoring pass applicable legacy and concurrent scenarios.
-- [ ] Immersive and compact views support the same event workflow.
-- [ ] Onboarding, phone, standings, dossiers and outro are verified end to end.
-- [ ] Staff preview, audit, Fair Play and incident flows are rehearsed.
-
-## Release readiness
-
-- [ ] Security matrix passes against the candidate in staging.
-- [ ] Private content policies and asset manifest are verified.
-- [ ] Migration, backups and restore documented with evidence.
-- [ ] Support contacts, UTC schedules, freeze and announcement ownership recorded.
-- [ ] Event lead approves go-live with evidence links and known issues.
-
-## Tracking rules
-
-Track each gate with owner, evidence link, verification timestamp and status. An exception requires an explicit owner and rationale. A blocker on authorization, release confidentiality, scoring integrity or recovery stays a launch blocker until resolved.
+# Build checklist
+Use [GITHUB_PROJECT.md](GITHUB_PROJECT.md) and the 11 epic checklists for exactly 55 stories. Do not create a separate paperwork sprint.
+- [ ] EPIC-01 — Prototype + executable foundation: both developers' stories merged and demo verified.
+- [ ] EPIC-02 — Real authentication, teams and onboarding: both developers' stories merged and demo verified.
+- [ ] EPIC-03 — Mission model, waves and safe redaction: both developers' stories merged and demo verified.
+- [ ] EPIC-04 — Sequential challenge progression and scores: both developers' stories merged and demo verified.
+- [ ] EPIC-05 — Locked artifacts, private instances and resource protection: both developers' stories merged and demo verified.
+- [ ] EPIC-06 — Dossier experience and polished room: both developers' stories merged and demo verified.
+- [ ] EPIC-07 — Spy phone, team directory and announcements: both developers' stories merged and demo verified.
+- [ ] EPIC-08 — Author tooling and content workflow: both developers' stories merged and demo verified.
+- [ ] EPIC-09 — Standings, wanted board and Fair Play: both developers' stories merged and demo verified.
+- [ ] EPIC-10 — Completion, outro and event closing: both developers' stories merged and demo verified.
+- [ ] EPIC-11 — Release candidate and mock CTF: both developers' stories merged and demo verified.
+Before production: no known critical security or integrity defect; direct native and Locked route matrix tested; team limit and concurrent score acceptance proven; actual event config approved; private storage and runner isolation verified; production-like load and backup/restore rehearsed; event lead signs off. If these fail, do not enable event feature. Evidence link and commit required for each epic.

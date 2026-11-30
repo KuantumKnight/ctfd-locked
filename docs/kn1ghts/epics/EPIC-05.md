@@ -1,59 +1,71 @@
-# EPIC-05 · Dual interface architecture
+# EPIC-05 — Locked artifacts, private instances and resource protection
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-01
+Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-05-01 — Artifact entitlement adapter [Developer A]
+**User story:** As a platform operator or participant, I need artifact entitlement adapter so the event workflow is reliable and usable.
 
-Provide immersive and compact modes with equivalent event functions driven by approved shared projections.
+**Owned paths:** locked_adapter.py, existing Locked routes. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Gate personalized artifact request and download, manifest and native file delivery; no public object keys.
 
-[System Architecture](../02_SYSTEM_ARCHITECTURE.md) · [Interface Design](../08_INTERFACE_DESIGN.md) · [Detective Room](../09_DETECTIVE_ROOM.md) · [Visual Novel](../10_VISUAL_NOVEL.md) · [Spy Phone](../11_SPY_PHONE.md) · [Leaderboard](../12_LEADERBOARD.md)
+**Acceptance:** Cross-team and future artifact requests denied, entitled team obtains correct personalized bytes; no-store.
 
-## Implementation issues
+- [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-05-01
+## EPIC-05-02 — Runner instance and grant lifecycle [Developer A]
+**User story:** As a platform operator or participant, I need runner instance and grant lifecycle so the event workflow is reliable and usable.
 
-Define the shared route map, capability adapters, global settings and error/status components.
+**Owned paths:** locked_adapter.py, existing Locked routes/jobs. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Gate instance start/stop/status/ticket and gateway grant; preserve service auth; recheck on withdrawal and queue cleanup.
 
-### EPIC-05-02
+**Acceptance:** Future or wrong team cannot start or obtain grant; withdrawal denies new grants and cleanup verified within configured bound.
 
-Build compact navigation and an immersive shell that can render the same mission, attempt, phone and standings components.
+- [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-05-03 — Artifact and instance controls [Developer B]
+**User story:** As a participant or authorized staff member, I need artifact and instance controls so the event workflow is reliable and usable.
 
-### EPIC-05-03
+**Owned paths:** templates/kn1ghts/dossier.html,static/js/resources.js. Do not edit the other developer's files.
 
-Persist preference, map deep links, recover route after session refresh, and support reduced motion, keyboard use and responsive layout.
+**Implementation:** Render permitted download/instance lifecycle, loading/timeout/retry, gateway instructions; no secret persistence.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Entitled user can download/start/stop; expired state safely refreshes; no leaked URLs before release.
 
-### EPIC-05-04
+- [ ] Implement on epic/05-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Build component acceptance fixtures for locked, empty, loading, expired and recoverable error states.
+## EPIC-05-04 — Cache and storage integration [Developer A]
+**User story:** As a platform operator or participant, I need cache and storage integration so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** policy.py,tests/kn1ghts/server/,deployment adapter. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Check proxy/storage/CDN private rules, native URLs, worker race and grants; isolate platform/runner credentials.
 
-- [ ] Complete a synthetic event in both modes. Switching preserves current route and progress and fallback survives optional scene/media failure.
+**Acceptance:** Two-team cache test, withdrawal race and private routing integration pass on Linux runner stack.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-05-05 — Real resource parity demo [Developer B]
+**User story:** As a participant or authorized staff member, I need real resource parity demo so the event workflow is reliable and usable.
 
-- [ ] Compare route and action parity in both modes using onboarding, an accepted solve, a phone message and the standings.
-- [ ] Test viewport changes and keyboard focus recovery when switching mode with an open dossier.
-- [ ] Simulate lost connection at submit time and confirm both interfaces reconcile before retrying.
+**Owned paths:** tests/kn1ghts/ui/,static/js/api.js. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Exercise existing Locked resources through both modes; handle service outages and revoked grants.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** Same artifact entitlement in both modes; failure understandable, native fallback works.
+
+- [ ] Implement on epic/05-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

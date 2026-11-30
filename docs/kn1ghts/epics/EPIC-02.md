@@ -1,59 +1,71 @@
-# EPIC-02 · Secure mission and wave system
+# EPIC-02 — Real authentication, teams and onboarding
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-01
+Status: Ready only after EPIC-01 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-02-01 — Native identity and membership cap [Developer A]
+**User story:** As a platform operator or participant, I need native identity and membership cap so the event workflow is reliable and usable.
 
-Create immutable mission revisions and atomic wave publication with field-level redaction and controlled resource delivery.
+**Owned paths:** onboarding.py, existing auth/team adapters. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Reuse upstream register/login/CSRF; enforce max three active members atomically on join and invite; preserve freeze semantics.
 
-[System Architecture](../02_SYSTEM_ARCHITECTURE.md) · [Threat Model](../03_THREAT_MODEL.md) · [Mission System](../04_MISSION_SYSTEM.md) · [Wave And Redaction](../05_WAVE_AND_REDACTION.md) · [Asset Manifest](../15_ASSET_MANIFEST.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Security Testing](../17_SECURITY_TESTING.md)
+**Acceptance:** Fourth member denied including simultaneous joins; session rotation and local return validated.
 
-## Implementation issues
+- [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-02-01
+## EPIC-02-02 — Recruitment and badge login [Developer B]
+**User story:** As a participant or authorized staff member, I need recruitment and badge login so the event workflow is reliable and usable.
 
-Implement mission, wave, stage membership and revision persistence. Validate uniqueness, ordering, references and edit impact before publication.
+**Owned paths:** templates/kn1ghts/register.html,login.html,static/js/auth.js. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Style actual CTFd forms; render upstream validation and recovery; badge scan only after success.
 
-### EPIC-02-02
+**Acceptance:** Bad credentials do not animate unlock; real registration/sign-in works with keyboard/mobile.
 
-Implement staff draft, preview, schedule, publish, cancel and withdraw commands with record versions and audit events.
+- [ ] Implement on epic/02-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-02-03 — Persistent intro, rules and preference [Developer A]
+**User story:** As a platform operator or participant, I need persistent intro, rules and preference so the event workflow is reliable and usable.
 
-### EPIC-02-03
+**Owned paths:** models.py,migrations/,onboarding.py,api.py. Do not edit the other developer's files.
 
-Define absent, teaser and released response schemas. Apply them to list, detail, search, embedded and asset surfaces through shared policy.
+**Implementation:** Implement revision ack and intro checkpoint, mode preferences; rules gate on all relevant protected routes.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Skip persists across reload/relogin; new rules revision requires ack; no protected access before ack; no client authority.
 
-### EPIC-02-04
+- [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Connect scheduler, private storage and revision invalidation. Document retry behavior, replay audit and expected revocation delay.
+## EPIC-02-04 — Director tutorial and rules screen [Developer B]
+**User story:** As a participant or authorized staff member, I need director tutorial and rules screen so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** templates/kn1ghts/rules.html,room.html,static/js/intro.js. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Implement storyboard highlights, Enter/skip, real acceptance, transcript, reduced motion; add mode switch to native destination.
 
-- [ ] Prove that two concurrent publishing jobs produce one transition, rehearsal fixtures reveal only approved fields before release, and a failed revision leaves the previous valid one active.
+**Acceptance:** First login only; skip opens rules; reload resumes; explicit acceptance required; no arrow navigation.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/02-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-02-05 — Native parity and integration checks [Developer A]
+**User story:** As a platform operator or participant, I need native parity and integration checks so the event workflow is reliable and usable.
 
-- [ ] Create a future discoverable wave with a synthetic private file; assert the exact teaser field set and no asset metadata.
-- [ ] Replay the same scheduled command across two workers and confirm one state transition, one audit entry and the same published revision.
-- [ ] Stage withdrawal during an active player session and measure expiry of delegated asset access against the event policy.
+**Owned paths:** policy.py,tests/kn1ghts/server/. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Connect native routes to rules/membership gating and preferences; confirm no bypass by direct API.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** Both modes same identity and ack; expired session redirects; direct protected routes denied; demo with 2 teams.
+
+- [ ] Implement on epic/02-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

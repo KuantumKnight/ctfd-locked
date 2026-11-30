@@ -1,59 +1,71 @@
-# EPIC-06 · Authentication and onboarding
+# EPIC-06 — Dossier experience and polished room
 
-- **Proposed status** Backlog
-- **Dependencies** EPIC-01
+Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
-## Outcome
+## EPIC-06-01 — Room scene polish [Developer B]
+**User story:** As a participant or authorized staff member, I need room scene polish so the event workflow is reliable and usable.
 
-Support an authenticated, resumable entry flow tied to the correct event scoring identity.
+**Owned paths:** static/assets/,static/css/room.css,templates/kn1ghts/room.html. Do not edit the other developer's files.
 
-## Specifications
+**Implementation:** Adapt SVG scene with responsive hotspots and subtle motion, top navigation, art fallback.
 
-[Non Negotiable Rules](../01_NON_NEGOTIABLE_RULES.md) · [System Architecture](../02_SYSTEM_ARCHITECTURE.md) · [Authentication Onboarding](../07_AUTHENTICATION_ONBOARDING.md) · [Interface Design](../08_INTERFACE_DESIGN.md) · [Admin Guide](../16_ADMIN_GUIDE.md) · [Security Testing](../17_SECURITY_TESTING.md)
+**Acceptance:** All controls reachable with keyboard/mobile, 44px targets, no arrow movement, reduced motion.
 
-## Implementation issues
+- [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-### EPIC-06-01
+## EPIC-06-02 — Dossier reading experience [Developer B]
+**User story:** As a participant or authorized staff member, I need dossier reading experience so the event workflow is reliable and usable.
 
-Verify supported login, registration and recovery flows. Document team and invite configuration, cookies, session invalidation and staff role enforcement.
+**Owned paths:** templates/kn1ghts/dossier.html,static/css/dossier.css,static/js/missions.js. Do not edit the other developer's files.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Implementation:** Implement paper panel, authorized sections/assets, progress, sealed/current/accepted states, direct links and focus.
 
-### EPIC-06-02
+**Acceptance:** No hidden future stages; 375px readable, Back restores focus, slow network retry.
 
-Implement rule acknowledgment by revision and guided team or individual setup. Define when a changed rule requires acknowledgment again.
+- [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+## EPIC-06-03 — Scoped section and asset projection [Developer A]
+**User story:** As a platform operator or participant, I need scoped section and asset projection so the event workflow is reliable and usable.
 
-### EPIC-06-03
+**Owned paths:** projections.py,missions.py,policy.py. Do not edit the other developer's files.
 
-Persist onboarding milestones and mode preference. Implement safe redirects and session-expiration recovery for deeply linked content.
+**Implementation:** Validate per-section release predicates, safe asset allowlist, sanitize approved body and URL schemes.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Acceptance:** Unreleased section absent from JSON/HTML; XSS fixture rendered safely; private file checks remain.
 
-### EPIC-06-04
+- [ ] Implement on epic/06-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-Check registration closure, late invitations, account changes and interrupted onboarding against the event policy.
+## EPIC-06-04 — Accessibility and performance [Developer B]
+**User story:** As a participant or authorized staff member, I need accessibility and performance so the event workflow is reliable and usable.
 
-- [ ] Implement and review the scoped deliverable.
-- [ ] Attach the relevant verification output to the tracking issue.
+**Owned paths:** static/css/,tests/kn1ghts/ui/. Do not edit the other developer's files.
 
-## Acceptance criteria
+**Implementation:** Remove unnecessary dependencies; test focus, zoom, transcript, missing art, slow network; use local SVGs.
 
-- [ ] Verify that authentication gets the correct participant to the intended route and each transition produces the correct protected access.
+**Acceptance:** No core action depends on media; keyboard path and screen reader labels; no avoidable startup requests.
 
-- [ ] Close tracked dependencies and attach the applicable verification results.
-- [ ] Record relevant implementation decisions and operator-facing changes.
+- [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
 
-## Verification scenarios
+## EPIC-06-05 — Projection regression and route parity [Developer A]
+**User story:** As a platform operator or participant, I need projection regression and route parity so the event workflow is reliable and usable.
 
-- [ ] Start onboarding with one rules revision, interrupt the flow, then resume after a new revision is published.
-- [ ] Verify an expired session or revoked team membership returns the correct sign-in or membership state before serving protected data.
-- [ ] Check unauthorized return targets are rejected and valid local deep links resume.
+**Owned paths:** tests/kn1ghts/server/,api.py. Do not edit the other developer's files.
 
-## Review handoff
+**Implementation:** Assert exact allowed fields, deep links, revision refresh and both-mode parity; feature flag.
 
-Assign the epic to a lead when it moves to Ready. Link implementation pull requests and all issues created from the task IDs above. Record staged verification against the referenced specifications before marking this epic Done.
+**Acceptance:** Two synthetic teams see correct progress and content, no accidental prefetch or HTML metadata leaks.
+
+- [ ] Implement on epic/06-a branch; cite this ID in commit/PR.
+- [ ] Add owner-specific regression evidence and handle negative/error states.
+- [ ] Other developer reviews; merge only after checks pass.
+
+## Epic demo and handoff
+Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.
