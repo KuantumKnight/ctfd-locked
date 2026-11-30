@@ -52,6 +52,7 @@ h2 {
   display: grid;
   place-items: center;
   padding: 24px;
+  background: radial-gradient(ellipse at 50% 34%, #252724 0%, var(--bg) 68%);
 }
 
 .recruitment {
@@ -59,6 +60,7 @@ h2 {
   padding: clamp(24px, 6vw, 64px) 16px;
   text-align: center;
   border-block: 1px solid var(--line);
+  border-top-color: var(--brass);
 }
 
 .agency-mark {
@@ -67,8 +69,8 @@ h2 {
 }
 .recruitment h1 {
   font-size: clamp(2rem, 8vw, 4rem);
-  letter-spacing: 0.16em;
-  padding-inline-start: 0.16em;
+  letter-spacing: 0.13em;
+  padding-inline-start: 0.13em;
 }
 
 .briefing {
@@ -131,4 +133,17 @@ h2 {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.preview-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--muted);
+  text-underline-offset: 4px;
+}
+
+.preview-link:hover {
+  color: var(--brass);
 }

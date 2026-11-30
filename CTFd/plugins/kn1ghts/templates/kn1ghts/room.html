@@ -1,13 +1,9 @@
-{% extends "kn1ghts/shell.html" %}
-{% block content %}
-<section data-bootstrap class="connection" aria-label="Agency connection">
-  <p role="status" data-status>Loading event status…</p>
-  <button class="action" type="button" data-retry hidden>Retry</button>
-</section>
-<section data-room-view="room">
+<div class="room-main" data-room-shell hidden>
+  <p class="eyebrow room-preview">ROOM PREVIEW · NO LIVE CASES</p>
+<section data-room-view="room" hidden>
   <h1 tabindex="-1">Detective room</h1>
   <div class="scene" data-scene>
-    <img class="scene-art" data-scene-art src="{{ static_base }}/assets/room.svg" width="1440" height="900" alt="" />
+    <img class="scene-art" data-scene-art src="{{ url_for('kn1ghts.static', filename='assets/room.svg') }}" width="1440" height="900" alt="" />
     <div class="destinations" aria-label="Room destinations">
       <a class="action hotspot desk" href="#missions">Dossier desk</a>
       <a class="action hotspot phone" href="#phone">Spy phone</a>
@@ -17,17 +13,17 @@
 </section>
 <section class="room-panel dossier" data-room-view="missions" hidden>
   <h1 tabindex="-1">Dossier desk</h1>
-  <p>No dossiers are available in this preview.</p>
+  <p>Preview only. This desk will hold released case files.</p>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
 <section class="room-panel" data-room-view="phone" hidden>
   <h1 tabindex="-1">Spy phone</h1>
-  <p>No messages are available in this preview.</p>
+  <p>Preview only. The phone will show agency updates and team messages.</p>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
 <section class="room-panel" data-room-view="board" hidden>
   <h1 tabindex="-1">Wanted board</h1>
-  <p>No Fair Play records are available in this preview.</p>
+  <p>Preview only. Reviewed Fair Play records will appear here.</p>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
 <section class="room-panel" data-room-view="mode" hidden>
@@ -36,4 +32,4 @@
   <a class="action primary" href="{{ url_for('challenges.listing') }}">Open native CTFd</a>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
-{% endblock %}
+</div>

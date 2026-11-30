@@ -54,14 +54,6 @@
   font-size: clamp(1.5rem, 3vw, 2rem);
   margin: 8px 0 12px;
 }
-.connection {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
 .scene {
   position: relative;
   width: 100%;
