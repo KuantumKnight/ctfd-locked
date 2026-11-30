@@ -14,18 +14,38 @@
   --mono: ui-monospace, monospace;
   --feedback: 100ms;
   --transition: 180ms;
-  font: 100%/1.5 system-ui, sans-serif;
+  font:
+    100%/1.5 system-ui,
+    sans-serif;
   background: var(--bg);
   color: var(--ink);
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; }
-[hidden] { display: none !important; }
-a { color: inherit; }
-:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
-h1, h2, p { margin: 0; }
-h1, h2 { line-height: 1.15; }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 3px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  line-height: 1.15;
+}
 
 .landing {
   min-height: 100svh;
@@ -41,11 +61,14 @@ h1, h2 { line-height: 1.15; }
   border-block: 1px solid var(--line);
 }
 
-.agency-mark { display: block; margin: 0 auto 24px; }
+.agency-mark {
+  display: block;
+  margin: 0 auto 24px;
+}
 .recruitment h1 {
   font-size: clamp(2rem, 8vw, 4rem);
-  letter-spacing: .16em;
-  padding-inline-start: .16em;
+  letter-spacing: 0.16em;
+  padding-inline-start: 0.16em;
 }
 
 .briefing {
@@ -56,16 +79,24 @@ h1, h2 { line-height: 1.15; }
 }
 .eyebrow {
   color: var(--muted);
-  font: .875rem/1.5 var(--mono);
-  letter-spacing: .08em;
+  font: 0.875rem/1.5 var(--mono);
+  letter-spacing: 0.08em;
 }
 .countdown {
   display: block;
-  font: 600 clamp(1.25rem, 6vw, 2.25rem)/1.2 var(--mono);
+  font: 600 clamp(1.25rem, 6vw, 2.25rem) / 1.2 var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.briefing time { color: var(--muted); font-size: .875rem; }
-.actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.briefing time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .action {
   display: inline-flex;
   align-items: center;
@@ -82,10 +113,22 @@ h1, h2 { line-height: 1.15; }
   cursor: pointer;
   transition: background-color var(--feedback);
 }
-.action:hover { background: var(--panel); }
-.action.primary { color: var(--paper-ink); background: var(--brass); }
-.action.primary:hover { background: var(--paper); }
+.action:hover {
+  background: var(--panel);
+}
+.action.primary {
+  color: var(--paper-ink);
+  background: var(--brass);
+}
+.action.primary:hover {
+  background: var(--paper);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

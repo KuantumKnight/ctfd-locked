@@ -4,7 +4,7 @@ const openingFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
-export function showCountdown(container, event) {
+export function showCountdown(container, event, onOpeningTime) {
   const openAt = Date.parse(event.start_at);
   const serverAt = Date.parse(event.server_now);
   const reference = performance.now();
@@ -28,12 +28,18 @@ export function showCountdown(container, event) {
             : event.state === "ended" || event.state === "closed"
               ? "EVENT CLOSED"
               : "Check back for event status.";
+      if (event.state === "upcoming") onOpeningTime();
       return false;
     }
     const days = Math.floor(seconds / 86400);
     seconds %= 86400;
-    const digits = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60];
-    status.textContent = "EVENT OPENS IN";
+    const digits = [
+      Math.floor(seconds / 3600),
+      Math.floor((seconds % 3600) / 60),
+      seconds % 60,
+    ];
+    if (status.textContent !== "EVENT OPENS IN")
+      status.textContent = "EVENT OPENS IN";
     clock.textContent = `${days}d ${digits.map((value) => String(value).padStart(2, "0")).join(":")}`;
     clock.hidden = false;
     return true;
