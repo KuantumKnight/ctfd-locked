@@ -1,0 +1,73 @@
+from datetime import datetime
+from unittest.mock import patch
+
+import pytest
+
+from tests.helpers import create_ctfd, destroy_ctfd, login_as_user
+
+URL = "/api/v1/kn1ghts/bootstrap"
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setenv("KN1GHTS_ENABLED", "true")
+    monkeypatch.setenv("KN1GHTS_END_AT", "2026-12-27T10:00:00+05:30")
+    app = create_ctfd(enable_plugins=True)
+    yield app
+    destroy_ctfd(app)
+
+
+@pytest.mark.parametrize(
+    ("now", "state"),
+    [
+        ("2026-12-27T03:29:59Z", "upcoming"),
+        ("2026-12-27T03:30:00Z", "open"),
+        ("2026-12-27T04:30:00Z", "ended"),
+    ],
+)
+def test_public_bootstrap(app, now, state):
+    with patch("CTFd.plugins.kn1ghts.api.datetime") as clock:
+        clock.now.return_value = datetime.fromisoformat(now)
+        response = app.test_client().get(URL, query_string={"state": "open"})
+    assert response.status_code == 200
+    assert response.cache_control.no_store
+    assert response.json == {
+        "success": True,
+        "data": {
+            "event": {
+                "name": "KN1GHTS",
+                "start_at": "2026-12-27T03:30:00Z",
+                "end_at": "2026-12-27T04:30:00Z",
+                "server_now": now,
+                "state": state,
+            }
+        },
+    }
+
+
+def test_bootstrap_uses_native_session(app):
+    client = login_as_user(app, name="admin")
+    response = client.get(URL)
+    assert response.cache_control.no_store
+    assert response.json["data"]["viewer"] == {
+        "authenticated": True,
+        "mode": "native",
+        "intro_state": "not_started",
+        "rules_required": True,
+        "team_present": False,
+    }
+    with client.session_transaction() as session:
+        session.clear()
+    assert "viewer" not in client.get(URL).json["data"]
+
+
+def test_disabled_preserves_native_routes(monkeypatch):
+    monkeypatch.delenv("KN1GHTS_ENABLED", raising=False)
+    app = create_ctfd(enable_plugins=True)
+    try:
+        client = app.test_client()
+        assert client.get(URL).status_code == 404
+        assert client.get("/login").status_code == 200
+        assert client.get("/api/v1/locked/records").status_code == 200
+    finally:
+        destroy_ctfd(app)
