@@ -1,0 +1,28 @@
+"""Render the KN1GHTS forms with real CTFd template helpers for browser tests."""
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from flask import render_template
+
+from tests.helpers import create_ctfd, destroy_ctfd
+
+
+def main():
+    template = sys.argv[1]
+    if template not in {"login", "register"}:
+        raise ValueError("Choose login or register")
+    os.environ["KN1GHTS_ENABLED"] = "true"
+    app = create_ctfd(enable_plugins=True)
+    try:
+        with app.test_request_context():
+            print(render_template(f"kn1ghts/{template}.html"))
+    finally:
+        destroy_ctfd(app)
+
+
+if __name__ == "__main__":
+    main()
