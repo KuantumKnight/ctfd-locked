@@ -7,13 +7,14 @@ on:
     branches:
       - locked-platform
   workflow_dispatch:
+  schedule:
+    - cron: '30 20 * * 0'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   platform:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     services:
       mariadb:
@@ -30,9 +31,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt -r requirements-locked.txt pytest==8.4.2
-      - run: python -m pytest tests/locked tests/api/v1/test_challenges.py tests/api/v1/test_csrf.py -q
+      - run: python -m pytest tests/kn1ghts/server tests/locked tests/api/v1/test_challenges.py tests/api/v1/test_csrf.py -q
   runner:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -51,7 +52,7 @@ jobs:
           name: runner-resource-measurement
           path: locked-load-report.json
   full-stack:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
