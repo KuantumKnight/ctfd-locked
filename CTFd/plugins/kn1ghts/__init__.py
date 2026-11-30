@@ -1,11 +1,23 @@
-from CTFd.plugins.kn1ghts import onboarding  # noqa: F401
-from CTFd.plugins.kn1ghts.api import bootstrap
+from CTFd.models import db
+from CTFd.plugins.kn1ghts.api import api
 from CTFd.plugins.kn1ghts.config import configure
+from CTFd.plugins.kn1ghts.models import RulesRevision
+from CTFd.plugins.kn1ghts.onboarding import active_rules, publish_rules
 from CTFd.plugins.kn1ghts.projections import shell
+from CTFd.plugins.migrations import upgrade
 
 
 def load(app):
     if configure(app):
         app.config["KN1GHTS_EVENT_ENABLED"] = True
-        app.add_url_rule("/api/v1/kn1ghts/bootstrap", "kn1ghts_bootstrap", bootstrap)
+        upgrade(plugin_name="kn1ghts")
+        if app.config.get("KN1GHTS_LOCAL_PREVIEW") is True and active_rules() is None:
+            db.session.add(
+                RulesRevision(
+                    body="Synthetic preview rules. Respect other participants."
+                )
+            )
+            db.session.commit()
+        app.cli.add_command(publish_rules)
+        app.register_blueprint(api)
         app.register_blueprint(shell)

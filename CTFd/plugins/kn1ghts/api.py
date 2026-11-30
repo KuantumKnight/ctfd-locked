@@ -1,15 +1,73 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
-from flask import current_app, jsonify
+from flask import Blueprint, current_app, g, jsonify, request, session
+from werkzeug.exceptions import HTTPException
 
+from CTFd.models import Users, db
 from CTFd.plugins.kn1ghts.config import START_AT
+from CTFd.plugins.kn1ghts.models import RulesAck
+from CTFd.plugins.kn1ghts.onboarding import (
+    active_rules,
+    lock_row,
+    rules_accepted,
+    user_state,
+)
 from CTFd.utils.user import get_current_user
+
+api = Blueprint("kn1ghts_api", __name__, url_prefix="/api/v1/kn1ghts")
+LAST_CHECKPOINT = 6
+
+
+def failure(status, code, message):
+    response = jsonify(
+        success=False,
+        error={"code": code, "message": message, "request_id": uuid4().hex},
+    )
+    response.cache_control.no_store = True
+    return response, status
+
+
+@api.after_request
+def no_store(response):
+    response.cache_control.no_store = True
+    return response
+
+
+@api.before_request
+def onboarded_session():
+    if request.endpoint == "kn1ghts_api.bootstrap":
+        return
+    user = get_current_user()
+    if user is None:
+        return failure(401, "auth_required", "Sign in to continue.")
+    if request.method in ("POST", "PATCH"):
+        nonce = session.get("nonce")
+        if not request.is_json:
+            return failure(422, "invalid_input", "Send a JSON object.")
+        if not nonce or nonce != request.headers.get("CSRF-Token"):
+            return failure(403, "csrf_required", "Reload the page and retry.")
+        if not isinstance(request.get_json(silent=True), dict):
+            return failure(422, "invalid_input", "Send a JSON object.")
+    g.kn1ghts_user_id = user.id
+
+
+@api.errorhandler(HTTPException)
+def session_error(error):
+    if error.code == 401 or (
+        error.response is not None and error.response.status_code == 302
+    ):
+        return failure(401, "auth_required", "Sign in to continue.")
+    if error.code == 403:
+        return failure(403, "forbidden", "This request is forbidden.")
+    return error
 
 
 def iso_utc(timestamp):
     return timestamp.isoformat().replace("+00:00", "Z")
 
 
+@api.get("/bootstrap")
 def bootstrap():
     now = datetime.now(timezone.utc)
     end = current_app.config["KN1GHTS_EVENT_END"]
@@ -28,13 +86,88 @@ def bootstrap():
     }
     user = get_current_user()
     if user is not None:
+        state = user_state(user.id)
         data["viewer"] = {
             "authenticated": True,
-            "mode": "native",
-            "intro_state": "not_started",
-            "rules_required": True,
+            "mode": state.mode if state is not None else "immersive",
+            "intro_state": state.intro_state if state is not None else "not_started",
+            "checkpoint": state.checkpoint if state is not None else 0,
+            "rules_required": not rules_accepted(user.id),
             "team_present": user.team_id is not None,
         }
-    response = jsonify(success=True, data=data)
-    response.cache_control.no_store = True
-    return response
+    return jsonify(success=True, data=data)
+
+
+@api.get("/rules")
+def rules():
+    revision = active_rules()
+    if revision is None:
+        return failure(503, "rules_unavailable", "Event rules have not been published.")
+    return jsonify(
+        success=True, data={"revision_id": revision.id, "body": revision.body}
+    )
+
+
+@api.post("/rules/accept")
+def accept_rules():
+    revision_id = request.json.get("revision_id")
+    if type(revision_id) is not int or revision_id < 1:
+        return failure(422, "invalid_input", "Supply a valid revision_id.")
+    user_id = g.kn1ghts_user_id
+    lock_row(db.session, Users.__table__, user_id)
+    revision = active_rules(lock=True)
+    if revision is None or revision.id != revision_id:
+        return failure(
+            409, "stale_revision", "Reload the current rules before accepting."
+        )
+    existing = (
+        RulesAck.query.filter_by(user_id=user_id, rules_revision_id=revision_id)
+        .with_for_update()
+        .first()
+    )
+    if existing is None:
+        db.session.add(RulesAck(user_id=user_id, rules_revision_id=revision_id))
+    db.session.commit()
+    return jsonify(success=True, data={"accepted": True})
+
+
+@api.patch("/preferences")
+def preferences():
+    mode = request.json.get("mode")
+    if mode not in ("native", "immersive"):
+        return failure(422, "invalid_input", "Choose native or immersive.")
+    row = user_state(g.kn1ghts_user_id, lock=True)
+    row.mode = mode
+    db.session.commit()
+    return jsonify(success=True, data={"mode": mode})
+
+
+@api.post("/intro")
+def intro():
+    action = request.json.get("action")
+    checkpoint = request.json.get("checkpoint")
+    if action not in ("advance", "skip", "complete") or (
+        action == "advance"
+        and (type(checkpoint) is not int or not 1 <= checkpoint <= LAST_CHECKPOINT)
+    ):
+        return failure(
+            422, "invalid_input", "Supply a valid intro action and checkpoint."
+        )
+
+    row = user_state(g.kn1ghts_user_id, lock=True)
+    if row.intro_state not in ("completed", "skipped"):
+        if action == "skip":
+            row.intro_state = "skipped"
+        elif action == "complete" and row.checkpoint == LAST_CHECKPOINT:
+            row.intro_state = "completed"
+        elif action == "advance" and checkpoint == row.checkpoint + 1:
+            row.checkpoint = checkpoint
+            row.intro_state = "in_progress"
+        elif action == "complete" or checkpoint > row.checkpoint:
+            return failure(409, "stale_checkpoint", "Reload your intro checkpoint.")
+
+    db.session.commit()
+    return jsonify(
+        success=True,
+        data={"intro_state": row.intro_state, "checkpoint": row.checkpoint},
+    )
