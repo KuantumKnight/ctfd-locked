@@ -1,0 +1,60 @@
+const views = new Map(
+  Array.from(document.querySelectorAll("[data-room-view]"), (view) => [
+    view.dataset.roomView,
+    view,
+  ]),
+);
+const nav = document.querySelectorAll("[data-room-nav] [data-nav]");
+const masthead = document.querySelector("[data-room-nav]");
+const shell = document.querySelector("[data-room-shell]");
+const art = document.querySelector("[data-scene-art]");
+const sourceLinks = new Map();
+let current;
+
+function showRoute({ focus = false } = {}) {
+  const hash = location.hash.slice(1);
+  if (hash === "main") return;
+  const next = views.has(hash) ? hash : "landing";
+  const inRoom = next !== "landing";
+  masthead.hidden = !inRoom;
+  shell.hidden = !inRoom;
+  const restore =
+    next === "room" && current !== "landing" ? sourceLinks.get(current) : null;
+  for (const [key, view] of views) view.hidden = next !== key;
+  for (const link of nav) {
+    if (link.dataset.nav === next) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (focus || inRoom) {
+    const target = restore?.getClientRects().length
+      ? restore
+      : views.get(next).querySelector("h1");
+    target.focus();
+  }
+  current = next;
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  if (!link || !link.matches(".hotspot, [data-nav]")) return;
+  const destination = link.hash.slice(1);
+  if (destination !== "room") sourceLinks.set(destination, link);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    current &&
+    !["landing", "room"].includes(current)
+  ) {
+    location.hash = "room";
+  }
+});
+
+window.addEventListener("hashchange", () => showRoute({ focus: true }));
+function handleArtFailure() {
+  art.closest("[data-scene]").setAttribute("data-art-failed", "");
+}
+art.addEventListener("error", handleArtFailure);
+if (art.complete && !art.naturalWidth) handleArtFailure();
+showRoute();

@@ -1,0 +1,23 @@
+<section class="landing" data-room-view="landing" aria-labelledby="agency">
+  <div class="recruitment">
+    <img class="agency-mark" src="{{ url_for('kn1ghts.static', filename='assets/badge.svg') }}" width="112" height="112" alt="" />
+    <h1 id="agency" tabindex="-1">KN1GHTS</h1>
+    <div class="briefing" data-bootstrap>
+      <p class="eyebrow" data-status role="status">Loading event timing…</p>
+      <output class="countdown" role="timer" aria-live="off" data-countdown hidden></output>
+      <time data-opening hidden></time>
+      <button class="action" type="button" data-retry hidden>Retry</button>
+    </div>
+    <div class="actions">
+      {% if not authed() %}
+        {% if registration_visible() %}
+        <a class="action primary" href="{{ url_for('auth.register') }}">Join recruitment</a>
+        {% endif %}
+        <a class="action" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% else %}
+        <a class="action primary" href="{{ url_for('challenges.listing') }}">Open CTFd</a>
+      {% endif %}
+    </div>
+    <a class="preview-link" href="#room" data-nav="room">Preview detective room</a>
+  </div>
+</section>

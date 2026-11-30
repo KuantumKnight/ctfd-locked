@@ -1,0 +1,35 @@
+<div class="room-main" data-room-shell hidden>
+  <p class="eyebrow room-preview">ROOM PREVIEW · NO LIVE CASES</p>
+<section data-room-view="room" hidden>
+  <h1 tabindex="-1">Detective room</h1>
+  <div class="scene" data-scene>
+    <img class="scene-art" data-scene-art src="{{ url_for('kn1ghts.static', filename='assets/room.svg') }}" width="1440" height="900" alt="" />
+    <div class="destinations" aria-label="Room destinations">
+      <a class="action hotspot desk" href="#missions">Dossier desk</a>
+      <a class="action hotspot phone" href="#phone">Spy phone</a>
+      <a class="action hotspot board" href="#board">Wanted board</a>
+    </div>
+  </div>
+</section>
+<section class="room-panel dossier" data-room-view="missions" hidden>
+  <h1 tabindex="-1">Dossier desk</h1>
+  <p>Preview only. This desk will hold released case files.</p>
+  <a class="action" href="#room" data-return>Back to room</a>
+</section>
+<section class="room-panel" data-room-view="phone" hidden>
+  <h1 tabindex="-1">Spy phone</h1>
+  <p>Preview only. The phone will show agency updates and team messages.</p>
+  <a class="action" href="#room" data-return>Back to room</a>
+</section>
+<section class="room-panel" data-room-view="board" hidden>
+  <h1 tabindex="-1">Wanted board</h1>
+  <p>Preview only. Reviewed Fair Play records will appear here.</p>
+  <a class="action" href="#room" data-return>Back to room</a>
+</section>
+<section class="room-panel" data-room-view="mode" hidden>
+  <h1 tabindex="-1">Display mode</h1>
+  <p>Open the standard CTFd challenge list.</p>
+  <a class="action primary" href="{{ url_for('challenges.listing') }}">Open native CTFd</a>
+  <a class="action" href="#room" data-return>Back to room</a>
+</section>
+</div>

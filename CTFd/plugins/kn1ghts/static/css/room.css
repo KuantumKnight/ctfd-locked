@@ -1,0 +1,153 @@
+.skip-link {
+  position: fixed;
+  z-index: 3;
+  inset: 8px auto auto 8px;
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+.masthead {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  max-width: 84rem;
+  margin: auto;
+  padding: 4px clamp(8px, 3vw, 32px);
+}
+.topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+.topbar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.topbar a:hover,
+.topbar a[aria-current="page"] {
+  color: var(--brass);
+}
+.wordmark {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.room-main {
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding: 16px clamp(12px, 3vw, 32px) 32px;
+  scroll-margin-top: 10rem;
+}
+.room-main h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  margin: 8px 0 12px;
+}
+.scene {
+  position: relative;
+  width: 100%;
+  max-width: min(100%, 1240px, 125svh);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: clip;
+  background: var(--inset);
+}
+.scene-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.hotspot:hover,
+.hotspot:focus-visible {
+  color: var(--paper-ink);
+  background: var(--brass);
+}
+.desk {
+  left: 44%;
+  top: 75%;
+}
+.phone {
+  left: 69%;
+  top: 76%;
+}
+.board {
+  left: 73%;
+  top: 28%;
+}
+.room-panel {
+  margin-top: 16px;
+  max-width: 46rem;
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  animation: reveal var(--transition) ease-out;
+}
+.room-panel p {
+  margin-bottom: 24px;
+}
+.room-panel.dossier {
+  color: var(--paper-ink);
+  background: var(--paper);
+}
+.room-panel.dossier h1 {
+  font-family: Georgia, serif;
+}
+.room-panel.dossier .action:focus-visible {
+  outline-color: var(--paper-ink);
+}
+@keyframes reveal {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-art-failed] .scene-art {
+  display: none;
+}
+[data-art-failed] .destinations {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+[data-art-failed] .hotspot {
+  position: static;
+  transform: none;
+}
+
+@media (max-width: 47.99rem) {
+  .destinations {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+  }
+  .hotspot {
+    position: static;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-panel {
+    animation: none;
+  }
+}
