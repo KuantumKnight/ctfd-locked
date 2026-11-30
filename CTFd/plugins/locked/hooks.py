@@ -25,7 +25,16 @@ def prepare_submission(user, team):
     ):
         _sqlite_lock.acquire()
         g.locked_sqlite_lock = True
-    service.lock_team(team.id)
+    team = service.lock_team(team.id)
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.policy import participant_denial
+
+        db.session.refresh(
+            user, attribute_names=["team_id", "banned"], with_for_update=True
+        )
+        denied = participant_denial(user, team, lock=True)
+        if denied:
+            raise Forbidden(denied[2])
     row = service.restriction(team.id)
     if row.until:
         db.session.commit()

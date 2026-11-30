@@ -3,6 +3,7 @@ from CTFd.plugins.kn1ghts.api import api
 from CTFd.plugins.kn1ghts.config import configure
 from CTFd.plugins.kn1ghts.models import RulesRevision
 from CTFd.plugins.kn1ghts.onboarding import active_rules, publish_rules
+from CTFd.plugins.kn1ghts.policy import protect_participant_routes, protect_response
 from CTFd.plugins.kn1ghts.projections import shell
 from CTFd.plugins.migrations import upgrade
 
@@ -21,3 +22,5 @@ def load(app):
         app.cli.add_command(publish_rules)
         app.register_blueprint(api)
         app.register_blueprint(shell)
+        app.before_request(protect_participant_routes)
+        app.after_request(protect_response)

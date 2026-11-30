@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 
 from CTFd.models import Challenges, Solves, Teams, Users, db
+from CTFd.plugins.kn1ghts.policy import participant_denial
 from CTFd.utils import get_config
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.dates import ctf_ended, ctf_paused, ctftime
@@ -53,6 +54,9 @@ def actor():
 
 
 def resource_allowed(user, team, challenge, live=True):
+    denied = participant_denial(user, team)
+    if denied:
+        abort(403, denied[2])
     if (
         not challenge
         or challenge.state != "visible"
