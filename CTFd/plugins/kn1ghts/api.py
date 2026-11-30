@@ -19,7 +19,7 @@ def bootstrap():
 
     data = {
         "event": {
-            "name": "KN1GHTS",
+            "name": current_app.config["KN1GHTS_EVENT_NAME"],
             "start_at": iso_utc(START_AT),
             "end_at": iso_utc(end) if end is not None else None,
             "server_now": iso_utc(now),

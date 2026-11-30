@@ -67,6 +67,7 @@ def test_disabled_preserves_native_routes(monkeypatch):
     try:
         client = app.test_client()
         assert client.get(URL).status_code == 404
+        assert client.get("/kn1ghts/").status_code == 404
         assert client.get("/login").status_code == 200
         assert client.get("/api/v1/locked/records").status_code == 200
     finally:
