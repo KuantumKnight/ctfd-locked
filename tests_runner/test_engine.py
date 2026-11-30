@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +17,7 @@ def engine(tmp_path, monkeypatch):
     client.containers.list.return_value = []
     client.networks.list.return_value = []
     client.networks.create.return_value = SimpleNamespace(name="locked-1")
+    monkeypatch.setattr("runner.engine.socket.create_connection", MagicMock())
     container = Mock()
     container.id, container.status = "container-1", "running"
     container.attrs = {
@@ -65,6 +66,15 @@ def test_provisioning_is_idempotent_and_hardened(engine):
     } & set(config["environment"])
     assert engine.docker.networks.create.call_args.kwargs["internal"]
     assert engine.endpoint(1, 1) == ("172.30.10.2", 8080, "web")
+
+
+def test_provision_waits_for_challenge_port(engine, monkeypatch):
+    connect = Mock(side_effect=[ConnectionRefusedError, MagicMock()])
+    monkeypatch.setattr("runner.engine.socket.create_connection", connect)
+    monkeypatch.setattr("runner.engine.time.sleep", Mock())
+
+    assert engine.provision(1, spec())["status"] == "running"
+    assert connect.call_count == 2
 
 
 def test_image_volumes_cannot_bypass_storage_limits(engine):
