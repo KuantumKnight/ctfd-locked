@@ -199,3 +199,28 @@ def test_locked_gateway_rechecks_rules_after_publication(
     assert runner.post(endpoint, json=payload, headers=headers).status_code == 200
     publish(app, tmp_path, "Revised competition rules.")
     assert runner.post(endpoint, json=payload, headers=headers).status_code == 401
+
+
+def test_onboarding_presentation_uses_native_account_handlers(competition):
+    app, _ = competition
+    app.overridden_templates.update(
+        {
+            "kn1ghts/login.html": "Login {{ auth_next }} {% for error in errors %}{{ error }}{% endfor %}",
+            "kn1ghts/register.html": "Register {{ auth_next }}",
+            "kn1ghts/shell.html": "Onboarding {{ kn1ghts_onboarding }}",
+        }
+    )
+    client = app.test_client()
+    assert client.get("/login?next=//outside.example").data == b"Login /kn1ghts/ "
+    assert client.get("/login?next=/settings").data == b"Login /settings "
+    assert client.get("/register").data == b"Register /kn1ghts/"
+    assert client.get("/kn1ghts/").data == b"Onboarding False"
+    with client.session_transaction() as session:
+        nonce = session["nonce"]
+    response = client.post(
+        "/login", data={"name": "alpha", "password": "wrong", "nonce": nonce}
+    )
+    assert b"Your username or password is incorrect" in response.data
+    assert "viewer" not in client.get(API + "/bootstrap").json["data"]
+    assert login_as_user(app, name="alpha").get("/kn1ghts/").data == b"Onboarding True"
+    assert login_as_user(app, name="admin").get("/kn1ghts/").data == b"Onboarding False"

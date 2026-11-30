@@ -1,6 +1,8 @@
 from flask import Blueprint, abort, make_response, render_template
 from jinja2 import TemplateNotFound
 
+from CTFd.utils.user import get_current_user
+
 shell = Blueprint(
     "kn1ghts",
     __name__,
@@ -13,7 +15,13 @@ shell = Blueprint(
 @shell.get("/")
 def index():
     try:
-        response = make_response(render_template("kn1ghts/shell.html"))
+        user = get_current_user()
+        response = make_response(
+            render_template(
+                "kn1ghts/shell.html",
+                kn1ghts_onboarding=user is not None and user.type != "admin",
+            )
+        )
     except TemplateNotFound as error:
         if error.name == "kn1ghts/shell.html":
             abort(404)

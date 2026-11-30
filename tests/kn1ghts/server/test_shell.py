@@ -29,7 +29,9 @@ def test_shell_mount_on_fresh_setup(monkeypatch, template_installed):
             side_effect=TemplateNotFound("kn1ghts/shell.html"),
         ) as render:
             assert client.get("/kn1ghts/").status_code == 404
-            render.assert_called_once_with("kn1ghts/shell.html")
+            render.assert_called_once_with(
+                "kn1ghts/shell.html", kn1ghts_onboarding=False
+            )
         app.jinja_env.cache.clear()
         app.overridden_templates[
             "kn1ghts/shell.html"
