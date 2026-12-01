@@ -89,11 +89,13 @@ class DynamicValueChallenge(BaseChallenge):
 
     @classmethod
     def calculate_value(cls, challenge):
+        from CTFd.plugins.challenges import store_submission
+
         f = DECAY_FUNCTIONS.get(challenge.function, logarithmic)
         value = f(challenge)
 
         challenge.value = value
-        db.session.commit()
+        store_submission()
         return challenge
 
     @classmethod

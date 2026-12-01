@@ -123,3 +123,20 @@ class WavePublication(db.Model):
     status = db.Column(db.String(12), nullable=False, default="pending")
     failures = db.Column(db.Integer, nullable=False, default=0)
     __table_args__ = (db.Index("ix_kn_wave_outbox_due", "status", "retry_at"),)
+
+
+class AttemptCommand(db.Model):
+    __tablename__ = "kn_attempt_command"
+
+    team_id = db.Column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True
+    )
+    command_key = db.Column(db.String(80), primary_key=True)
+    actor_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    challenge_id = db.Column(
+        db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False
+    )
+    outcome = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

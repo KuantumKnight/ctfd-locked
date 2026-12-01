@@ -124,10 +124,12 @@ class TeamLockedChallenge(BaseChallenge):
 
     @classmethod
     def solve(cls, user, team, challenge, request):
+        from CTFd.plugins.challenges import store_submission
+
         super().solve(user, team, challenge, redacted_request())
         e = service.event("submission.solved", team.id, challenge.id, user.id)
         service.detect_solve(team.id, challenge.id, e)
-        db.session.commit()
+        store_submission()
 
     @classmethod
     def fail(cls, user, team, challenge, request):
