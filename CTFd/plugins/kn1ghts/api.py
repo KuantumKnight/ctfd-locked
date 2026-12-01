@@ -173,3 +173,199 @@ def intro():
         success=True,
         data={"intro_state": row.intro_state, "checkpoint": row.checkpoint},
     )
+
+
+@api.post("/staff/missions")
+@api.patch("/staff/missions/<int:mission_id>")
+def staff_mission(mission_id=None):
+    from sqlalchemy.exc import IntegrityError
+
+    from CTFd.plugins.kn1ghts.missions import MissionConflict, save_draft
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    try:
+        mission, revision, wave = save_draft(
+            request.json, g.kn1ghts_user_id, mission_id
+        )
+        db.session.commit()
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Mission or wave not found.")
+    except (MissionConflict, IntegrityError):
+        db.session.rollback()
+        return failure(409, "version_conflict", "Refresh the draft or wave and retry.")
+    except ValueError as error:
+        db.session.rollback()
+        return failure(422, "invalid_input", str(error))
+    return (
+        jsonify(
+            success=True,
+            data={
+                "id": mission.id,
+                "revision": revision.revision_no,
+                "wave_id": wave.id,
+                "version": wave.version,
+            },
+        ),
+        201 if mission_id is None else 200,
+    )
+
+
+@api.get("/staff/waves")
+@api.get("/staff/waves/<int:wave_id>")
+def staff_waves(wave_id=None):
+    from CTFd.plugins.kn1ghts.models import Wave
+    from CTFd.plugins.kn1ghts.waves import serialize_wave
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    if wave_id is None:
+        return jsonify(
+            success=True,
+            data={
+                "items": [serialize_wave(wave) for wave in Wave.query.order_by(Wave.id)]
+            },
+        )
+    wave = db.session.get(Wave, wave_id)
+    if wave is None:
+        return failure(404, "not_found", "Wave not found.")
+    return jsonify(success=True, data=serialize_wave(wave))
+
+
+@api.post("/staff/waves/<int:wave_id>/command")
+def staff_wave_command(wave_id):
+    from sqlalchemy.exc import IntegrityError, OperationalError
+
+    from CTFd.plugins.kn1ghts.missions import MissionConflict
+    from CTFd.plugins.kn1ghts.waves import apply_command, validate_command
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    try:
+        outcome = apply_command(
+            wave_id, g.kn1ghts_user_id, *validate_command(request.json)
+        )
+        db.session.commit()
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Wave not found.")
+    except (MissionConflict, IntegrityError, OperationalError):
+        db.session.rollback()
+        return failure(409, "version_conflict", "Refresh the wave and retry.")
+    except (ValueError, OverflowError):
+        db.session.rollback()
+        return failure(
+            422, "invalid_input", "Invalid wave command or scheduling timestamp."
+        )
+    return jsonify(success=True, data=outcome)
+
+
+@api.get("/missions")
+@api.get("/missions/<slug>")
+def player_missions(slug=None):
+    from CTFd.plugins.kn1ghts.models import Mission
+    from CTFd.plugins.kn1ghts.policy import participant_denial
+    from CTFd.plugins.kn1ghts.projections import (
+        first_by_mission,
+        mission_projection,
+        mission_rows,
+    )
+
+    denied = participant_denial(get_current_user())
+    if denied:
+        if slug is None:
+            return failure(*denied)
+        return failure(404, "not_found", "Mission not found.")
+    first = first_by_mission()
+    query = mission_rows()
+    if slug is not None:
+        row = query.filter(Mission.slug == slug).first()
+        if row is not None:
+            mission, revision, wave = row
+            projection = mission_projection(mission, revision, wave, first)
+            if projection is not None:
+                if (
+                    projection["state"] == "released"
+                    and first[mission.id][1] == revision.id
+                ):
+                    projection.update(
+                        revision=revision.revision_no,
+                        sections=[
+                            {
+                                "id": index,
+                                "heading": section["heading"],
+                                "body": section["body"],
+                                "asset_ids": [],
+                            }
+                            for index, section in enumerate(revision.sections, 1)
+                        ],
+                        stages=[
+                            {
+                                "ordinal": 1,
+                                "state": "available",
+                                "challenge_ref": first[mission.id][0],
+                            }
+                        ],
+                    )
+                elif projection["state"] == "released":
+                    return failure(404, "not_found", "Mission not found.")
+                return jsonify(success=True, data=projection)
+        return failure(404, "not_found", "Mission not found.")
+
+    cursor = request.args.get("cursor")
+    if cursor is not None:
+        if len(cursor) > 80:
+            return failure(422, "invalid_input", "Invalid mission cursor.")
+        query = query.filter(Mission.slug > cursor)
+    items = []
+    for mission, revision, wave in query.order_by(Mission.slug):
+        projection = mission_projection(mission, revision, wave, first)
+        if projection is not None:
+            items.append(projection)
+        if len(items) == 51:
+            break
+    return jsonify(
+        success=True,
+        data={
+            "items": items[:50],
+            "next_cursor": items[49]["slug"] if len(items) > 50 else None,
+        },
+    )
+
+
+@api.get("/staff/preview")
+def staff_preview():
+    from CTFd.plugins.kn1ghts.models import Mission, MissionRevision, Wave
+    from CTFd.plugins.kn1ghts.projections import (
+        first_by_mission,
+        mission_projection,
+        mission_rows,
+    )
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    revision_id = request.args.get("revision_id", type=int)
+    persona = request.args.get("persona")
+    if not revision_id or persona not in ("team-a", "team-b"):
+        return failure(
+            422, "invalid_input", "Select a wave revision and synthetic persona."
+        )
+    wave_id = (
+        db.session.query(Mission.wave_id)
+        .join(MissionRevision, MissionRevision.mission_id == Mission.id)
+        .filter(MissionRevision.id == revision_id)
+        .scalar()
+    )
+    if wave_id is None:
+        return failure(404, "not_found", "Wave revision not found.")
+    first = first_by_mission(synthetic=True)
+    items = [
+        projection
+        for mission, revision, wave in mission_rows()
+        .filter(Wave.id == wave_id)
+        .order_by(Mission.slug)
+        if (projection := mission_projection(mission, revision, wave, first))
+        is not None
+    ]
+    return jsonify(success=True, data={"items": items})

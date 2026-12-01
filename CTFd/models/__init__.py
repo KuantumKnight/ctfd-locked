@@ -533,6 +533,10 @@ class Users(db.Model):
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
             solves = solves.filter(Solves.date < dt)
+        if not admin:
+            from CTFd.plugins.kn1ghts.policy import scope_solve_history
+
+            solves = scope_solve_history(solves)
         return solves.all()
 
     def get_fails(self, admin=False):
@@ -805,6 +809,10 @@ class Teams(db.Model):
             dt = datetime.datetime.utcfromtimestamp(freeze)
             solves = solves.filter(Solves.date < dt)
 
+        if not admin:
+            from CTFd.plugins.kn1ghts.policy import scope_solve_history
+
+            solves = scope_solve_history(solves)
         return solves.all()
 
     def get_fails(self, admin=False):

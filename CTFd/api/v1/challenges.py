@@ -200,7 +200,12 @@ class ChallengeList(Resource):
         all_challenge_ids = {
             c.id for c in Challenges.query.with_entities(Challenges.id).all()
         }
+        from CTFd.plugins.kn1ghts.policy import permitted_challenges
+
+        allowed = permitted_challenges()
         for challenge in chal_q:
+            if allowed is not None and challenge.id not in allowed:
+                continue
             if challenge.requirements:
                 requirements = challenge.requirements.get("prerequisites", [])
                 anonymize = challenge.requirements.get("anonymize")

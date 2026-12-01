@@ -11,6 +11,7 @@ import nh3
 from flask import (
     Blueprint,
     abort,
+    current_app,
     jsonify,
     render_template,
     request,
@@ -158,11 +159,12 @@ def published_records():
         days=service.setting("retention_days", 30)
     ):
         return []
+    decisions = Decision.query.filter_by(published=True, overturned=False)
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        decisions = decisions.filter(Decision.challenge_id.is_(None))
     records = [
         service.public_record(d)
-        for d in Decision.query.filter_by(published=True, overturned=False)
-        .order_by(Decision.decided_at.desc())
-        .limit(200)
+        for d in decisions.order_by(Decision.decided_at.desc()).limit(200)
     ]
     # Free-form summaries must also obey changing identity visibility settings.
     private_names = [
@@ -173,7 +175,8 @@ def published_records():
     private_names += [
         c.name
         for c in Challenges.query.all()
-        if c.state != "visible"
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED")
+        or c.state != "visible"
         or get_config("challenge_visibility") != "public"
         or c.requirements
     ]
@@ -196,13 +199,12 @@ def records_api():
 def appeal(decision_id):
     user, team = service.actor()
     service.lock_team(team.id)
-    decision = (
-        Decision.query.filter_by(
-            id=decision_id, team_id=team.id, published=True, overturned=False
-        )
-        .with_for_update()
-        .first_or_404()
+    candidates = Decision.query.filter_by(
+        id=decision_id, team_id=team.id, published=True, overturned=False
     )
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        candidates = candidates.filter(Decision.challenge_id.is_(None))
+    decision = candidates.with_for_update().first_or_404()
     if Appeal.query.filter_by(decision_id=decision.id).first():
         abort(
             409,
@@ -230,6 +232,11 @@ def appeal(decision_id):
 @bp.get("/api/v1/locked/records/mine")
 def my_records():
     _, team = service.actor()
+    decisions = Decision.query.filter_by(
+        team_id=team.id, published=True, overturned=False
+    )
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        decisions = decisions.filter(Decision.challenge_id.is_(None))
     return output(
         [
             {
@@ -238,9 +245,7 @@ def my_records():
                 "summary": d.summary,
                 "appeal_status": d.appeal_status,
             }
-            for d in Decision.query.filter_by(
-                team_id=team.id, published=True, overturned=False
-            ).all()
+            for d in decisions
         ]
     )
 
@@ -397,12 +402,13 @@ def instance(challenge_id):
 @bp.post("/api/v1/locked/instances/<int:instance_id>/<action>")
 def instance_action(instance_id, action):
     user, team = service.actor()
-    service.lock_team(team.id)
     row = Instance.query.get_or_404(instance_id)
     if row.team_id != team.id:
         denied_access(team.id, user.id, row.challenge_id, "instance", instance_id)
         abort(404)
     _, _, challenge = service.accessible(row.challenge_id)
+    service.lock_team(team.id)
+    db.session.refresh(row)
     if Assignment.query.get(row.assignment_id).revision != challenge.revision:
         abort(409, "Start the current revision's instance")
     if action == "extend":
@@ -445,12 +451,13 @@ def instance_action(instance_id, action):
 @bp.post("/api/v1/locked/instances/<int:instance_id>/ticket")
 def ticket(instance_id):
     user, team = service.actor()
-    service.lock_team(team.id)
     row = Instance.query.get_or_404(instance_id)
     if row.team_id != team.id:
         denied_access(team.id, user.id, row.challenge_id, "gateway", instance_id)
         abort(404)
     service.accessible(row.challenge_id)
+    service.lock_team(team.id)
+    db.session.refresh(row)
     if row.status != "running" or row.expires_at <= utcnow():
         abort(409, "Instance is not running")
     token = secrets.token_urlsafe(32)
@@ -490,6 +497,18 @@ def authorize_gateway():
     token = data.get("token", "")
     if not isinstance(token, str) or len(token) > 256:
         abort(401)
+    from CTFd.plugins.kn1ghts.policy import require_stage
+
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        preliminary = Grant.query.filter_by(
+            digest=service.vault().digest(token)
+        ).first()
+        instance = Instance.query.get(preliminary.instance_id) if preliminary else None
+        try:
+            require_stage(instance.challenge_id if instance else None, lock=True)
+        except HTTPException:
+            abort(401)
+
     grant = (
         Grant.query.filter_by(digest=service.vault().digest(token))
         .with_for_update()
