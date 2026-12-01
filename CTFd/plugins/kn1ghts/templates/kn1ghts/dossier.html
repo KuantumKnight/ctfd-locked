@@ -28,7 +28,7 @@
         <p data-stage-points></p>
         <p data-stage-description></p>
         <section hidden><h4>Permitted resources</h4><ul data-stage-resources></ul></section>
-        <section class="secure-resources" data-stage-locked aria-labelledby="secure-resources-title" hidden>
+        <section class="secure-resources" data-stage-locked data-url-root="{{ request.script_root }}" aria-labelledby="secure-resources-title" hidden>
           <h4 id="secure-resources-title">Secure resources</h4>
           <section class="secure-resource" data-locked-evidence hidden>
             <h5>Team evidence</h5>
@@ -50,6 +50,7 @@
             <div data-locked-instructions hidden></div>
           </section>
           <p role="status" data-locked-feedback></p>
+          <a class="action" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', _anchor='missions')) }}" data-locked-login hidden>Sign in again</a>
           <button type="button" class="action" data-locked-refresh hidden>Refresh resources</button>
         </section>
         <form data-stage-form hidden>

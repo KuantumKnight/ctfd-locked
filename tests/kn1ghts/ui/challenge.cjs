@@ -178,10 +178,10 @@ async function main() {
         );
       await screenshot(page, "progress-" + width + ".png");
       await page.getByRole("button", { name: "Close stage file" }).click();
-      assert.equal(
-        await page.locator(":focus").innerText(),
-        "Stage 1 · Completed",
-      );
+      await page
+        .getByRole("button", { name: "Stage 1 · Completed" })
+        .and(page.locator(":focus"))
+        .waitFor();
       assert.deepEqual(errors, []);
       await page.close();
 
