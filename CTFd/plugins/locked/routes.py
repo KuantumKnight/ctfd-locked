@@ -4,6 +4,7 @@ import ipaddress
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from flask import (
     send_file,
     send_from_directory,
 )
+from sqlalchemy.exc import OperationalError
 from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Challenges, Teams, Users, db
@@ -47,6 +49,27 @@ bp = Blueprint("locked", __name__)
 
 def output(data, code=200):
     return jsonify(success=True, data=data), code
+
+
+def retry_resource_transaction(view):
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        for attempt in range(4):
+            try:
+                return view(*args, **kwargs)
+            except OperationalError as exc:
+                if db.engine.dialect.name not in ("mysql", "mariadb") or exc.orig.args[
+                    0
+                ] not in (1205, 1213):
+                    raise
+                db.session.rollback()
+                if attempt < 3:
+                    time.sleep((0.005 * (2**attempt)) + secrets.randbelow(10) / 1000)
+        response = jsonify(success=False, error="Resource busy; refresh and retry")
+        response.headers["Retry-After"] = "1"
+        return response, 503
+
+    return wrapped
 
 
 def payload():
@@ -266,6 +289,7 @@ def restriction_status():
 @bp.route(
     "/api/v1/locked/challenges/<int:challenge_id>/artifact", methods=["GET", "POST"]
 )
+@retry_resource_transaction
 def artifact(challenge_id):
     user, team, challenge = service.accessible(challenge_id)
     if not challenge.manifest.get("generator"):
@@ -372,9 +396,26 @@ def denied_access(team_id, user_id, challenge_id, resource, resource_id):
     db.session.commit()
 
 
+def at_instance_limit(team_id):
+    return (
+        len(
+            Instance.query.with_entities(Instance.id)
+            .filter(
+                Instance.team_id == team_id,
+                Instance.status.in_(("queued", "starting", "running", "stopping")),
+            )
+            .with_for_update()
+            .limit(2)
+            .all()
+        )
+        >= 2
+    )
+
+
 @bp.route(
     "/api/v1/locked/challenges/<int:challenge_id>/instance", methods=["GET", "POST"]
 )
+@retry_resource_transaction
 def instance(challenge_id):
     user, team, challenge = service.accessible(challenge_id)
     if not challenge.manifest.get("template"):
@@ -392,11 +433,7 @@ def instance(challenge_id):
     if request.method == "POST" and (
         not row or row.status in ("stopped", "expired", "failed")
     ):
-        active = Instance.query.filter(
-            Instance.team_id == team.id,
-            Instance.status.in_(("queued", "starting", "running", "stopping")),
-        ).count()
-        if active >= 2:
+        if at_instance_limit(team.id):
             abort(409, "Two active instances per team are allowed")
         if not row:
             row = Instance(
@@ -420,6 +457,7 @@ def instance(challenge_id):
 
 
 @bp.post("/api/v1/locked/instances/<int:instance_id>/<action>")
+@retry_resource_transaction
 def instance_action(instance_id, action):
     user, team = service.actor()
     row = Instance.query.get_or_404(instance_id)
@@ -445,16 +483,7 @@ def instance_action(instance_id, action):
             allowed += ("queued", "starting")
         if row.status not in allowed:
             abort(409)
-        if (
-            action == "reset"
-            and row.status == "failed"
-            and Instance.query.filter(
-                Instance.team_id == team.id,
-                Instance.id != row.id,
-                Instance.status.in_(("queued", "starting", "running", "stopping")),
-            ).count()
-            >= 2
-        ):
+        if action == "reset" and row.status == "failed" and at_instance_limit(team.id):
             abort(409, "Two active instances per team are allowed")
         row.generation += 1
         row.status = "queued" if action == "reset" else "stopping"
@@ -476,6 +505,7 @@ def instance_action(instance_id, action):
 
 
 @bp.post("/api/v1/locked/instances/<int:instance_id>/ticket")
+@retry_resource_transaction
 def ticket(instance_id):
     user, team = service.actor()
     row = Instance.query.get_or_404(instance_id)
