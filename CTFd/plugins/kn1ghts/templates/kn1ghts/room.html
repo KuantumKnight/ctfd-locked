@@ -11,11 +11,15 @@
     </div>
   </div>
 </section>
+{% if authed() %}
+{% include "kn1ghts/dossier.html" %}
+{% else %}
 <section class="room-panel dossier" data-room-view="missions" hidden>
   <h1 tabindex="-1">Dossier desk</h1>
   <p>Preview only. This desk will hold released case files.</p>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
+{% endif %}
 <section class="room-panel" data-room-view="phone" hidden>
   <h1 tabindex="-1">Spy phone</h1>
   <p>Preview only. The phone will show agency updates and team messages.</p>
