@@ -10,10 +10,17 @@
     <a class="action" href="{{ url_for('teams.private') }}" data-case-team hidden>Manage team</a>
   </div>
   <div class="case-layout" data-case-layout aria-busy="false">
-    <nav aria-label="Case files"><ul class="case-folders" data-case-folders></ul></nav>
-    <article class="case-paper" data-case-paper hidden>
-      <a href="#missions" class="case-index">Back to files</a>
-      <h2 tabindex="-1" data-case-title></h2>
+    <nav class="case-directory" aria-label="Case files">
+      <h2>File index</h2>
+      <ul class="case-folders" data-case-folders></ul>
+    </nav>
+    <article class="case-paper" data-case-paper aria-labelledby="case-document-title" hidden>
+      <header class="case-document-header">
+        <a href="#missions" class="case-index">Back to files</a>
+        <p class="case-classification">Agency confidential</p>
+        <h2 id="case-document-title" tabindex="-1" data-case-title></h2>
+        <p class="case-document-state" data-case-state></p>
+      </header>
       <div data-case-content></div>
       <section class="challenge-panel" data-challenge-panel data-nonce="{{ Session.nonce }}" data-native-url="{{ url_for('challenges.listing') }}" aria-labelledby="stage-title" hidden>
         <div class="challenge-actions"><button type="button" class="action" data-stage-close>Close stage file</button></div>
