@@ -120,7 +120,8 @@ def test_section_release_asset_access_and_withdrawal(dossier):
     ]
     allowed = alpha.get(asset_path)
     assert allowed.data == base64.b64decode(PNG)
-    assert allowed.mimetype == "image/png" and allowed.cache_control.no_store
+    assert allowed.mimetype == "image/png"
+    assert allowed.headers["Cache-Control"] == "no-store"
     assert allowed.headers["X-Content-Type-Options"] == "nosniff"
     assert beta.get(asset_path).status_code == 404
     assert beta.get(path).json["data"] == before
