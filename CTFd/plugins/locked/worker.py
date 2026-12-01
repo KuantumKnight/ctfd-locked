@@ -9,7 +9,6 @@ from pathlib import Path
 import certifi
 import requests
 import urllib3
-from flask import current_app
 
 from CTFd.models import db
 from CTFd.utils import get_config
@@ -26,7 +25,6 @@ from .models import (
     Incident,
     Instance,
     Job,
-    LockedChallenge,
     State,
     utcnow,
 )
@@ -71,117 +69,160 @@ def generate_artifact(artifact_id):
     if not row or row.status == "ready":
         return
     issued = Assignment.query.get(row.assignment_id)
-    challenge = LockedChallenge.query.get(issued.challenge_id)
-    if issued.revision != challenge.revision:
-        row.status, row.error = "failed", "This revision has been superseded"
+    challenge = service.assignment_challenge(issued)
+    db.session.refresh(row, with_for_update=True)
+    if row.status not in ("queued", "generating"):
+        return
+    if not challenge or not challenge.manifest.get("generator"):
+        row.status, row.error = "failed", "This artifact is no longer available"
         db.session.commit()
         return
+    generator = GENERATORS[challenge.manifest["generator"]]
+    assignment = AssignmentInput(
+        issued.id,
+        issued.team_id,
+        issued.challenge_id,
+        issued.revision,
+        service.vault().decrypt(issued.seed_cipher),
+        service.vault().decrypt(issued.flag_cipher),
+    )
     row.status = "generating"
     db.session.commit()
-    generated = GENERATORS[challenge.manifest["generator"]](
-        AssignmentInput(
-            issued.id,
-            issued.team_id,
-            issued.challenge_id,
-            issued.revision,
-            service.vault().decrypt(issued.seed_cipher),
-            service.vault().decrypt(issued.flag_cipher),
-        )
-    ).validate()
+    generated = generator(assignment).validate()
     root = Path(
         os.environ.get("LOCKED_ARTIFACT_ROOT", ".data/locked/artifacts")
     ).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    name = f"{row.id}.bin"
+    name = f"{artifact_id}.bin"
     temporary = root / (name + "." + secrets.token_hex(8) + ".partial")
-    temporary.write_bytes(generated.content)
-    temporary.replace(root / name)
-    row.location, row.filename, row.content_type = (
-        name,
-        generated.filename,
-        generated.content_type,
-    )
-    row.status, row.error = "ready", None
-    service.event(
-        "artifact.ready",
-        issued.team_id,
-        issued.challenge_id,
-        details={"artifact_id": row.id},
-    )
-    db.session.commit()
-
-
-def provision(instance_id):
-    row = Instance.query.get(instance_id)
-    if not row or row.status in ("stopping", "stopped", "expired"):
-        return
-    issued = Assignment.query.get(row.assignment_id)
-    challenge = LockedChallenge.query.get(issued.challenge_id)
-    if issued.revision != challenge.revision:
-        return
-    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        from werkzeug.exceptions import NotFound
-
-        from CTFd.plugins.kn1ghts.policy import require_stage
-
-        try:
-            require_stage(challenge.id, lock=True, team_id=row.team_id)
-        except NotFound:
+    try:
+        temporary.write_bytes(generated.content)
+        challenge = service.assignment_challenge(issued)
+        db.session.refresh(row, with_for_update=True)
+        if row.status != "generating":
             return
-        row = (
-            Instance.query.filter_by(id=instance_id)
-            .populate_existing()
-            .with_for_update()
-            .first()
+        if not challenge:
+            row.status, row.error = "failed", "This artifact is no longer available"
+            db.session.commit()
+            return
+        temporary.replace(root / name)
+        row.location, row.filename, row.content_type = (
+            name,
+            generated.filename,
+            generated.content_type,
         )
-        if not row or row.status not in ("queued", "starting"):
-            return
-    generation = row.generation
-    row.status, row.updated_at = "starting", utcnow()
-    db.session.commit()
-    manifest = challenge.manifest
-    result = runner_call(
-        "PUT",
-        f"/manage/v1/instances/{row.id}",
-        {
-            "version": 1,
-            "generation": generation,
-            "template": manifest["template"],
-            "flag": service.vault().decrypt(issued.flag_cipher),
-            "seed": service.vault().decrypt(issued.seed_cipher),
-            "expires_at": row.expires_at.isoformat() + "Z",
-            "cpu": manifest.get("cpu", 0.5),
-            "memory_mb": manifest.get("memory_mb", 256),
-            "pids": manifest.get("pids", 64),
-        },
-    )
-    # A concurrent reset/stop must not be overwritten by a stale provisioning response.
-    db.session.expire_all()
-    row = Instance.query.get(instance_id)
-    if row.generation == generation and row.status == "starting":
-        row.status, row.error, row.updated_at = result["status"], None, utcnow()
+        row.status, row.error = "ready", None
         service.event(
-            "instance.running",
-            row.team_id,
-            row.challenge_id,
-            instance_id=row.id,
-            details={"generation": generation},
+            "artifact.ready",
+            assignment.team_id,
+            assignment.challenge_id,
+            details={"artifact_id": artifact_id},
         )
         db.session.commit()
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
-def stop_instance(instance_id):
+def lock_instance(instance_id):
+    return (
+        Instance.query.filter_by(id=instance_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+
+def queue_stop(row, reason):
+    row.status = "stopping"
+    row.generation += 1
+    row.updated_at = utcnow()
+    Grant.query.filter_by(instance_id=row.id).update({"revoked": True})
+    service.enqueue("stop", row.id, f"{reason}:{row.id}:{row.generation}")
+
+
+def provision(instance_id, generation):
     row = Instance.query.get(instance_id)
     if not row:
         return
-    generation = row.generation
-    runner_call("DELETE", f"/manage/v1/instances/{row.id}", {"generation": generation})
-    db.session.expire_all()
-    row = Instance.query.get(instance_id)
-    if row.generation == generation:
+    issued = Assignment.query.get(row.assignment_id)
+    challenge = service.assignment_challenge(issued)
+    row = lock_instance(instance_id)
+    if (
+        not row
+        or row.generation != generation
+        or row.status not in ("queued", "starting")
+    ):
+        return
+    if (
+        not challenge
+        or row.expires_at <= utcnow()
+        or not challenge.manifest.get("template")
+    ):
+        queue_stop(row, "ineligible-start")
+        db.session.commit()
+        return
+    manifest = challenge.manifest
+    spec = {
+        "version": 1,
+        "generation": generation,
+        "template": manifest["template"],
+        "flag": service.vault().decrypt(issued.flag_cipher),
+        "seed": service.vault().decrypt(issued.seed_cipher),
+        "expires_at": row.expires_at.isoformat() + "Z",
+        "cpu": manifest.get("cpu", 0.5),
+        "memory_mb": manifest.get("memory_mb", 256),
+        "pids": manifest.get("pids", 64),
+    }
+    row.status, row.updated_at = "starting", utcnow()
+    db.session.commit()
+    result = runner_call("PUT", f"/manage/v1/instances/{instance_id}", spec)
+    challenge = service.assignment_challenge(issued)
+    row = lock_instance(instance_id)
+    if row and row.generation == generation and row.status == "starting":
+        if not challenge or row.expires_at <= utcnow():
+            queue_stop(row, "ineligible-start")
+        else:
+            row.status, row.error, row.updated_at = result["status"], None, utcnow()
+            service.event(
+                "instance.running",
+                row.team_id,
+                row.challenge_id,
+                instance_id=row.id,
+                details={"generation": generation},
+            )
+        db.session.commit()
+
+
+def stop_instance(instance_id, generation):
+    row = lock_instance(instance_id)
+    if not row or row.generation != generation or row.status != "stopping":
+        return
+    db.session.commit()
+    runner_call(
+        "DELETE", f"/manage/v1/instances/{instance_id}", {"generation": generation}
+    )
+    row = lock_instance(instance_id)
+    if row and row.generation == generation and row.status == "stopping":
         row.status = "expired" if row.expires_at <= utcnow() else "stopped"
         row.updated_at = utcnow()
         db.session.commit()
+
+
+def extend_instance(instance_id, generation):
+    row = Instance.query.get(instance_id)
+    if not row:
+        return
+    challenge = service.assignment_challenge(Assignment.query.get(row.assignment_id))
+    row = lock_instance(instance_id)
+    if not row or row.status != "running" or row.generation != generation:
+        return
+    if not challenge or row.expires_at <= utcnow():
+        queue_stop(row, "ineligible-extend")
+        db.session.commit()
+        return
+    spec = {"generation": generation, "expires_at": row.expires_at.isoformat() + "Z"}
+    db.session.commit()
+    runner_call("PATCH", f"/manage/v1/instances/{instance_id}", spec)
 
 
 def webhook(job):
@@ -263,9 +304,13 @@ def webhook(job):
 
 def claim_job(kinds=None):
     now = utcnow()
-    stale = Job.query.filter(
-        Job.status == "processing", Job.claimed_at < now - timedelta(minutes=5)
-    ).all()
+    stale = (
+        Job.query.filter(
+            Job.status == "processing", Job.claimed_at < now - timedelta(minutes=5)
+        )
+        .with_for_update(skip_locked=db.engine.dialect.name != "sqlite")
+        .all()
+    )
     for row in stale:
         row.status, row.available_at = "pending", now
     db.session.flush()
@@ -301,61 +346,61 @@ def process_one(kinds=None):
         status = "completed"
         if job.kind == "artifact":
             generate_artifact(job.object_id)
-        elif job.kind == "instance":
-            provision(job.object_id)
-        elif job.kind == "stop":
-            stop_instance(job.object_id)
-        elif job.kind == "extend":
-            row = Instance.query.get(job.object_id)
-            if row and row.status == "running":
-                runner_call(
-                    "PATCH",
-                    f"/manage/v1/instances/{row.id}",
-                    {
-                        "generation": row.generation,
-                        "expires_at": row.expires_at.isoformat() + "Z",
-                    },
-                )
+        elif job.kind in ("instance", "stop", "extend"):
+            parts = job.dedup_key.split(":")
+            if job.kind == "instance":
+                provision(job.object_id, int(parts[-1]))
+            elif job.kind == "stop":
+                stop_instance(job.object_id, int(parts[-1]))
+            elif len(parts) == 4:
+                extend_instance(job.object_id, int(parts[-2]))
         elif job.kind in ("webhook", "event_webhook"):
             status = webhook(job)
         else:
             raise ValueError("Unknown job kind")
-        db.session.expire_all()
-        job = Job.query.get(job_id)
+        db.session.rollback()
+        job = Job.query.filter_by(id=job_id).populate_existing().with_for_update().one()
         if job.claim_token == token:
             job.status, job.error = status, None
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
-        job = Job.query.get(job_id)
+        job = Job.query.filter_by(id=job_id).populate_existing().with_for_update().one()
         if job.claim_token != token:
+            db.session.rollback()
             return True
         job.error = (
             f"{type(exc).__name__}: operation failed (sensitive details suppressed)"
         )
         job.status = (
-            "pending" if isinstance(exc, Deferred) or job.attempts < 5 else "failed"
+            "pending"
+            if isinstance(exc, Deferred) or job.attempts < 5 or job.kind == "stop"
+            else "failed"
         )
         if isinstance(exc, Deferred):
             job.attempts -= 1
         job.available_at = utcnow() + timedelta(
             seconds=min(300, 2 ** min(job.attempts, 8))
         )
-        if job.status == "failed":
+        if job.status == "failed" or (job.kind == "stop" and job.attempts == 5):
             if job.kind == "artifact":
-                row = Artifact.query.get(job.object_id)
-                if row:
+                row = (
+                    Artifact.query.filter_by(id=job.object_id).with_for_update().first()
+                )
+                if row and row.status == "generating":
                     row.status, row.error = (
                         "failed",
                         "Generation failed; retry or contact an organizer",
                     )
             if job.kind == "instance":
-                row = Instance.query.get(job.object_id)
-                if row and row.status == "starting":
-                    row.status, row.error = (
-                        "failed",
-                        "Provisioning failed; retry or contact an organizer",
-                    )
+                row = lock_instance(job.object_id)
+                if (
+                    row
+                    and row.status == "starting"
+                    and row.generation == int(job.dedup_key.rsplit(":", 1)[1])
+                ):
+                    queue_stop(row, "failed-start")
+                    row.error = "Provisioning failed; retry or contact an organizer"
             if job.kind not in ("webhook", "event_webhook"):
                 service.incident(
                     "operational_failure",
@@ -382,19 +427,27 @@ def maintenance():
         heartbeat = State(key="worker_heartbeat", value={})
         db.session.add(heartbeat)
     heartbeat.value = {"at": now.isoformat() + "Z"}
-    for row in Instance.query.filter(
-        Instance.status.in_(("queued", "starting", "running")),
-        Instance.expires_at <= now,
-    ).all():
-        row.status = "stopping"
-        Grant.query.filter_by(instance_id=row.id).update({"revoked": True})
-        service.enqueue("stop", row.id, f"expire:{row.id}:{row.generation}")
+    for row in (
+        Instance.query.filter(
+            Instance.status.in_(("queued", "starting", "running")),
+            Instance.expires_at <= now,
+        )
+        .with_for_update()
+        .all()
+    ):
+        queue_stop(row, "expire")
         service.event(
             "instance.expired", row.team_id, row.challenge_id, instance_id=row.id
         )
     db.session.commit()
     # Reconcile live instances; calls are bounded and service failure becomes an operational alert.
     try:
+        expected = dict(
+            db.session.query(Instance.id, Instance.generation)
+            .filter_by(status="running")
+            .all()
+        )
+        db.session.commit()
         observed = runner_call("GET", "/manage/v1/health")
         runner_state = State.query.get("runner_heartbeat")
         if not runner_state:
@@ -405,9 +458,12 @@ def maintenance():
             "capacity": observed.get("capacity"),
         }
         running = {x["id"]: x for x in observed.get("instances", [])}
-        for row in Instance.query.filter_by(status="running").all():
-            remote = running.get(row.id)
-            if not remote or remote["generation"] != row.generation:
+        for instance_id, generation in expected.items():
+            remote = running.get(instance_id)
+            if remote and remote["generation"] == generation:
+                continue
+            row = lock_instance(instance_id)
+            if row and row.generation == generation and row.status == "running":
                 row.status, row.error = "failed", "Instance disappeared; restart it"
                 Grant.query.filter_by(instance_id=row.id).update({"revoked": True})
         db.session.commit()

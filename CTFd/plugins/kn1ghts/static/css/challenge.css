@@ -1,0 +1,74 @@
+.challenge-panel {
+  margin-block-start: 24px;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #927b50;
+  border-inline-start: 4px solid #745329;
+  background: #eee0bd;
+}
+
+.challenge-panel h3 {
+  margin: 8px 0 4px;
+}
+.challenge-panel [data-stage-description] {
+  white-space: pre-wrap;
+}
+.challenge-panel p:not(:empty) {
+  margin-block-end: 12px;
+}
+.challenge-panel ul {
+  margin-block: 8px;
+  padding-inline-start: 20px;
+}
+
+.challenge-actions,
+.challenge-panel form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.challenge-panel form label {
+  flex-basis: 100%;
+}
+
+.challenge-panel input,
+.case-stage-button {
+  color: inherit;
+  background: #f5e8ca;
+  border: 1px solid #816537;
+  font: inherit;
+  padding: 8px 12px;
+  min-height: 44px;
+}
+
+.challenge-panel input {
+  width: min(100%, 22rem);
+}
+.case-stage-button {
+  cursor: pointer;
+  text-align: start;
+}
+.case-section li + li {
+  margin-top: 6px;
+}
+
+.challenge-panel[data-accepted] {
+  border-inline-start-color: #376044;
+  animation: evidence-accepted 170ms ease-out;
+}
+
+@keyframes evidence-accepted {
+  from {
+    background-color: #ccd7af;
+  }
+  to {
+    background-color: #eee0bd;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .challenge-panel[data-accepted] {
+    animation: none;
+  }
+}

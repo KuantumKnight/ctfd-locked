@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
-const origin = "http://127.0.0.1:8000";
+const origin = process.env.KN1GHTS_ORIGIN || "http://127.0.0.1:8000";
 const entry = `${origin}/kn1ghts/`;
 const api = `${origin}/api/v1/kn1ghts/bootstrap`;
 const screenshots = process.env.KN1GHTS_SCREENSHOTS;
@@ -164,9 +164,8 @@ async function main() {
           .locator("[type=submit]")
           .click(),
       ]);
-      const signedInBootstrap = page.waitForResponse(api);
-      await page.goto(entry);
-      const signedIn = await (await signedInBootstrap).json();
+      if (new URL(page.url()).pathname !== "/kn1ghts/") await page.goto(entry);
+      const signedIn = await (await page.request.get(api)).json();
       assert.equal(signedIn.data.viewer.authenticated, true);
       await page.getByRole("link", { name: "Open CTFd" }).waitFor();
       console.log(

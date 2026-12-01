@@ -7,8 +7,10 @@ from datetime import timedelta
 from flask import abort, current_app, g, has_request_context
 from sqlalchemy import func
 from sqlalchemy.dialects.mysql import insert as mysql_insert
+from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Challenges, Solves, Teams, Users, db
+from CTFd.plugins.kn1ghts.onboarding import lock_row
 from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
 from CTFd.utils import get_config
 from CTFd.utils.config import is_teams_mode
@@ -38,7 +40,14 @@ def setting(name, default):
 
 
 def lock_team(team_id):
-    return Teams.query.filter_by(id=team_id).populate_existing().with_for_update().one()
+    if db.engine.dialect.name == "sqlite":
+        lock_row(db.session, Teams.__table__, team_id)
+    return (
+        Teams.query.filter_by(id=team_id)
+        .populate_existing()
+        .with_for_update()
+        .first_or_404()
+    )
 
 
 def actor():
@@ -47,8 +56,8 @@ def actor():
         abort(401)
     # Query fresh membership rather than relying on cached team/session attributes.
     user = Users.query.get(user.id)
-    team = Teams.query.get(user.team_id) if user.team_id else None
-    if not is_teams_mode() or not team or user.banned or team.banned:
+    team = Teams.query.get(user.team_id) if user and user.team_id else None
+    if not user or not is_teams_mode() or not team or user.banned or team.banned:
         abort(403, "An active team is required")
     return user, team
 
@@ -79,9 +88,74 @@ def resource_allowed(user, team, challenge, live=True, lock=False):
 
 def accessible(challenge_id, live=True):
     user, team = actor()
-    challenge = LockedChallenge.query.get(challenge_id)
-    resource_allowed(user, team, challenge, live, lock=True)
+    return lock_resource(user, team, challenge_id, live)
+
+
+def lock_resource(user, team, challenge_id, live=True):
+    if not user or not team or not is_teams_mode() or user.team_id != team.id:
+        abort(403, "An active team is required")
+    require_stage(challenge_id, lock=True, user=user)
+    team = lock_team(team.id)
+    user = (
+        Users.query.filter_by(id=user.id)
+        .populate_existing()
+        .with_for_update(read=True)
+        .first_or_404()
+    )
+    if user.team_id != team.id or user.banned or team.banned:
+        abort(403, "An active team is required")
+    challenge = (
+        LockedChallenge.query.filter_by(id=challenge_id)
+        .populate_existing()
+        .with_for_update(read=True)
+        .first()
+    )
+    resource_allowed(user, team, challenge, live)
     return user, team, challenge
+
+
+def assignment_challenge(issued):
+    """Workers authorize team-owned work against the current event and assignment."""
+    enabled = current_app.config.get("KN1GHTS_EVENT_ENABLED")
+    try:
+        if enabled:
+            require_stage(issued.challenge_id, lock=True, team_id=issued.team_id)
+            team = lock_team(issued.team_id)
+        challenge = (
+            LockedChallenge.query.filter_by(id=issued.challenge_id)
+            .populate_existing()
+            .with_for_update(read=True)
+            .first()
+        )
+        if not challenge or challenge.revision != issued.revision:
+            return None
+        if not enabled:
+            return challenge
+        if team.banned:
+            return None
+        for user in (
+            Users.query.filter_by(team_id=team.id, banned=False, type="user")
+            .populate_existing()
+            .with_for_update(read=True)
+        ):
+            try:
+                resource_allowed(user, team, challenge)
+            except HTTPException:
+                continue
+            return challenge
+    except HTTPException:
+        return None
+    return None
+
+
+def current_assignment(team, challenge):
+    return (
+        Assignment.query.filter_by(
+            team_id=team.id, challenge_id=challenge.id, revision=challenge.revision
+        )
+        .with_for_update()
+        .first()
+    )
 
 
 def event(
@@ -161,9 +235,7 @@ def incident(
 
 
 def assignment(team, challenge):
-    row = Assignment.query.filter_by(
-        team_id=team.id, challenge_id=challenge.id, revision=challenge.revision
-    ).first()
+    row = current_assignment(team, challenge)
     if not row:
         flag = vault().new_flag()
         row = Assignment(

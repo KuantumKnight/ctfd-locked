@@ -2,7 +2,16 @@ from datetime import datetime, timezone
 
 from flask import abort, current_app, g, has_request_context, redirect, request, url_for
 
-from CTFd.models import Challenges, Hints, Solutions, Solves, Teams, Users, db
+from CTFd.models import (
+    Challenges,
+    Hints,
+    Solutions,
+    SolutionUnlocks,
+    Solves,
+    Teams,
+    Users,
+    db,
+)
 from CTFd.plugins.kn1ghts.api import failure
 from CTFd.plugins.kn1ghts.config import START_AT
 from CTFd.plugins.kn1ghts.models import (
@@ -14,6 +23,7 @@ from CTFd.plugins.kn1ghts.models import (
 )
 from CTFd.plugins.kn1ghts.onboarding import TEAM_LIMIT, lock_row, rules_accepted
 from CTFd.plugins.kn1ghts.progression import sequentially_eligible
+from CTFd.utils import get_config
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.dates import ctf_paused, ctftime
 from CTFd.utils.user import get_current_user, is_admin
@@ -106,23 +116,43 @@ def protect_participant_routes():
 
 
 def protect_download(file):
-    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        g.kn1ghts_private_response = True
-        user = get_current_user()
-        if participant_denial(user):
-            abort(404)
-        if user.type != "admin":
-            if current_app.config.get("UPLOAD_PROVIDER") == "s3":
-                abort(404)
-            if file.type == "challenge":
-                require_stage(file.challenge_id, user=user)
-            else:
-                solution = db.session.get(Solutions, file.solution_id)
-                require_stage(solution.challenge_id if solution else None, user=user)
+    if not current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        return
+    user = get_current_user()
+    if participant_denial(user):
+        abort(404)
+    if user.type == "admin":
+        return
+    if (
+        current_app.config.get("UPLOAD_PROVIDER") == "s3"
+        or get_config("challenge_visibility") == "admins"
+        or (get_config("verify_emails") and not user.verified)
+    ):
+        abort(404)
+    if file.type == "challenge":
+        require_stage(file.challenge_id, user=user, lock=True)
+        return
+    solution = db.session.get(Solutions, file.solution_id)
+    require_stage(solution.challenge_id if solution else None, user=user, lock=True)
+    if (
+        solution.state not in ("visible", "solved")
+        or (
+            solution.state == "solved"
+            and not Solves.query.filter_by(
+                team_id=user.team_id, challenge_id=solution.challenge_id
+            ).first()
+        )
+        or not SolutionUnlocks.query.filter_by(
+            account_id=user.account_id, target=solution.id
+        ).first()
+    ):
+        abort(404)
 
 
 def protect_response(response):
-    if getattr(g, "kn1ghts_private_response", False):
+    if request.endpoint == "views.files" or getattr(
+        g, "kn1ghts_private_response", False
+    ):
         response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -4,8 +4,8 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import socket
+import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
@@ -224,7 +224,8 @@ class Engine:
             ):
                 raise ValueError("Invalid extension")
             self.state.execute(
-                "UPDATE instances SET expires=? WHERE id=?", (expires, instance_id)
+                "UPDATE instances SET expires=MAX(expires, ?) WHERE id=?",
+                (expires, instance_id),
             )
             self.state.commit()
             return {"status": "running"}
@@ -271,8 +272,16 @@ class Engine:
                     except Exception:
                         self.stop(row["id"], row["generation"])
                 else:
-                    # An interrupted creation is not adopted with unverified credentials.
-                    self.stop(row["id"], row["generation"])
+                    # Remove an interrupted creation without blocking a retry of the same command.
+                    self.remove_resources(row["id"])
+                    self.save(
+                        row["id"],
+                        row["generation"],
+                        row["template"],
+                        None,
+                        row["expires"],
+                        "failed",
+                    )
             rows = self.state.execute(
                 "SELECT id,generation FROM instances WHERE status='running'"
             ).fetchall()
