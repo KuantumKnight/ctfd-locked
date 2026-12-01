@@ -50,6 +50,7 @@ def test_publication_projection_and_native_denial_matrix(
     }
     assert app.test_client().get(path).status_code == 401
     assert beta.get(path).status_code == 404
+    assert beta.get(API + "/missions").json["error"]["code"] == "rules_required"
     assert alpha.get(API + "/missions").json["data"] == {
         "items": [sealed],
         "next_cursor": None,

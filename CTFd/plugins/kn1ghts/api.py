@@ -272,7 +272,10 @@ def player_missions(slug=None):
         mission_rows,
     )
 
-    if participant_denial(get_current_user()):
+    denied = participant_denial(get_current_user())
+    if denied:
+        if slug is None:
+            return failure(*denied)
         return failure(404, "not_found", "Mission not found.")
     first = first_by_mission()
     query = mission_rows()
