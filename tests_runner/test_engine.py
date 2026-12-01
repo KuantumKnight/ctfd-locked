@@ -187,3 +187,15 @@ def test_gateway_ticket_exchange_keeps_token_out_of_location(monkeypatch):
     )
     assert "Domain=" not in response.headers["set-cookie"]
     assert "session-secret" not in response.headers["location"]
+
+
+def test_interrupted_start_retries_without_resurrecting_stopped_generations(engine):
+    engine.save(
+        1, 1, "sample", None, datetime.now(timezone.utc).timestamp() + 60, "starting"
+    )
+    assert engine.reconcile()["instances"] == []
+    assert engine.provision(1, spec())["status"] == "running"
+    engine.stop(1, 1)
+    assert engine.reconcile()["instances"] == []
+    with pytest.raises(ValueError):
+        engine.provision(1, spec())

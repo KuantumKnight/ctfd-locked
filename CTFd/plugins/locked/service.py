@@ -56,8 +56,8 @@ def actor():
         abort(401)
     # Query fresh membership rather than relying on cached team/session attributes.
     user = Users.query.get(user.id)
-    team = Teams.query.get(user.team_id) if user.team_id else None
-    if not is_teams_mode() or not team or user.banned or team.banned:
+    team = Teams.query.get(user.team_id) if user and user.team_id else None
+    if not user or not is_teams_mode() or not team or user.banned or team.banned:
         abort(403, "An active team is required")
     return user, team
 
@@ -88,6 +88,12 @@ def resource_allowed(user, team, challenge, live=True, lock=False):
 
 def accessible(challenge_id, live=True):
     user, team = actor()
+    return lock_resource(user, team, challenge_id, live)
+
+
+def lock_resource(user, team, challenge_id, live=True):
+    if not user or not team or not is_teams_mode() or user.team_id != team.id:
+        abort(403, "An active team is required")
     require_stage(challenge_id, lock=True, user=user)
     team = lock_team(team.id)
     user = (

@@ -115,3 +115,94 @@ def test_withdrawal_during_artifact_generation(resources, monkeypatch, tmp_path)
         download = f"{LOCKED}/artifacts/{row.id}/download"
     assert players["one"].get(download).status_code == 404
     assert list((tmp_path / "artifacts").iterdir()) == []
+
+
+def test_runner_commands_recheck_and_release_transaction(resources, monkeypatch):
+    from CTFd.plugins.locked.models import Instance
+
+    app, stages, players, staff, wave = resources
+    one = players["one"]
+    path = f"/challenges/{stages[0]}/instance"
+    assert post(one, f"/challenges/{stages[1]}/instance").status_code == 404
+    row = post(one, path).json["data"]
+    instance_id = row["id"]
+    assert post(one, path).json["data"] == row
+    calls = []
+
+    def runner(method, path, body):
+        assert not db.session().in_transaction()
+        calls.append((method, body["generation"]))
+        if method == "PUT":
+            assert (
+                command(staff, wave, "withdraw", "during-provision").status_code == 200
+            )
+        return {"status": "running" if method == "PUT" else "stopped"}
+
+    monkeypatch.setattr(worker, "runner_call", runner)
+    with app.app_context():
+        assert worker.process_one(("instance",))
+        assert Instance.query.one().status == "stopping"
+        assert worker.process_one(("stop",))
+        assert Instance.query.one().status == "stopped"
+    assert calls == [("PUT", 1), ("DELETE", 2)]
+    assert post(one, f"/instances/{instance_id}/ticket").status_code == 404
+
+
+def test_gateway_grant_replay_and_stop_retries(resources, monkeypatch):
+    from CTFd.plugins.locked.models import Instance
+
+    app, stages, players, _, _ = resources
+    one, other = players["one"], players["other"]
+    token = "synthetic-service-" * 3
+    monkeypatch.setenv("LOCKED_SERVICE_TOKEN", token)
+    path = f"/challenges/{stages[0]}/instance"
+    instance_id = post(one, path).json["data"]["id"]
+    instance = f"/instances/{instance_id}"
+    assert post(other, instance + "/ticket").status_code == 404
+    with app.app_context():
+        Instance.query.one().status = "running"
+        db.session.commit()
+    ticket = post(one, instance + "/ticket").json["data"]["ticket"]
+    callback = app.test_client()
+
+    def authorize(grant, exchange=False):
+        return callback.post(
+            LOCKED + "/service/authorize",
+            json={"instance_id": instance_id, "token": grant, "exchange": exchange},
+            headers={"X-Locked-Service-Token": token},
+        )
+
+    gateway_session = authorize(ticket, exchange=True).json["data"]["token"]
+    assert authorize(ticket, exchange=True).status_code == 401
+    assert authorize(gateway_session).status_code == 200
+    stopping = post(one, instance + "/stop").json["data"]
+    assert stopping["status"] == "stopping"
+    assert post(one, instance + "/stop").json["data"] == stopping
+    assert authorize(gateway_session).status_code == 401
+    assert post(one, instance + "/ticket").status_code == 409
+
+
+def test_concurrent_team_resources_deduplicate_on_mariadb(resources):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from CTFd.plugins.locked.models import Instance, Job
+
+    app, stages, players, _, _ = resources
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        pytest.skip("MariaDB is required to verify concurrent resource claims")
+    for kind in ("artifact", "instance"):
+        barrier = Barrier(3)
+
+        def request_resource(client):
+            barrier.wait(timeout=5)
+            return post(client, f"/challenges/{stages[0]}/{kind}")
+
+        with ThreadPoolExecutor(3) as pool:
+            responses = list(pool.map(request_resource, players.values()))
+        assert [result.status_code for result in responses] == [200] * 3
+    with app.app_context():
+        assert Assignment.query.count() == 2
+        assert Artifact.query.count() == Instance.query.count() == 2
+        assert Job.query.filter_by(kind="instance").count() == 2
+        assert Job.query.filter_by(kind="artifact").count() == 2
