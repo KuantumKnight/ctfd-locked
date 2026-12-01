@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ self.heading() }} · KN1GHTS</title>
+    <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/auth.css') }}" />
+  </head>
+  <body>
+    <main class="auth-page">
+      <a class="auth-home" href="{{ url_for('kn1ghts.index') }}">KN1GHTS agency</a>
+      <section class="auth-file {% block treatment %}{% endblock %}" aria-labelledby="auth-heading">
+        <div class="auth-art">
+          <img src="{{ url_for('kn1ghts.static', filename='assets/badge.svg') }}" alt="" width="112" height="112" />
+        </div>
+        <div class="auth-content">
+          <h1 id="auth-heading">{% block heading %}{% endblock %}</h1>
+          {% if errors %}
+          <div class="auth-errors" role="alert">
+            <h2>Check your details</h2>
+            <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+          {% if integrations.mlc() %}
+          <a class="action" href="{{ url_for('auth.oauth_login') }}">Continue with Major League Cyber</a>
+          {% endif %}
+          {% block account_form %}{% endblock %}
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

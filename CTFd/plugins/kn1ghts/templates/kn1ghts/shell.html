@@ -9,6 +9,10 @@
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/room.css') }}" />
     <script type="module" src="{{ url_for('kn1ghts.static', filename='js/bootstrap.js') }}"></script>
     <script type="module" src="{{ url_for('kn1ghts.static', filename='js/room.js') }}"></script>
+    {% if authed() and kn1ghts_onboarding|default(false) %}
+    <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/onboarding.css') }}" />
+    <script type="module" src="{{ url_for('kn1ghts.static', filename='js/intro.js') }}"></script>
+    {% endif %}
   </head>
   <body>
     <a class="skip-link action" href="#main">Skip to content</a>
@@ -34,5 +38,8 @@
       {% include "kn1ghts/landing.html" %}
       {% include "kn1ghts/room.html" %}
     </main>
+    {% if authed() and kn1ghts_onboarding|default(false) %}
+    {% include "kn1ghts/rules.html" %}
+    {% endif %}
   </body>
 </html>

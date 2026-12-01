@@ -1,0 +1,17 @@
+{% extends "kn1ghts/auth-frame.html" %}
+{% block heading %}Present agency credentials{% endblock %}
+{% block treatment %}badge-file{% endblock %}
+{% block account_form %}
+  {% with form = Forms.auth.LoginForm() %}
+  <form method="post" action="{{ url_for('auth.login', next=auth_next|default(url_for('kn1ghts.index'))) }}" accept-charset="utf-8">
+    {{ form.name.label }}{{ form.name(value=name|default(''), autocomplete="username", required=true) }}
+    {{ form.password.label }}{{ form.password(autocomplete="current-password", required=true) }}
+    {{ form.nonce() }}
+    <button class="action primary" type="submit">Sign in</button>
+  </form>
+  {% endwith %}
+  <p><a href="{{ url_for('auth.reset_password') }}">Forgot your password?</a></p>
+  {% if registration_visible() %}
+  <p>New to the agency? <a href="{{ url_for('auth.register') }}">Join recruitment</a></p>
+  {% endif %}
+{% endblock %}

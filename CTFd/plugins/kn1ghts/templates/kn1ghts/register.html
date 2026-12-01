@@ -1,0 +1,24 @@
+{% extends "kn1ghts/auth-frame.html" %}
+{% from "macros/forms.html" import render_extra_fields %}
+{% block heading %}Recruitment file{% endblock %}
+{% block treatment %}recruitment-file{% endblock %}
+{% block account_form %}
+  {% with form = Forms.auth.RegistrationForm() %}
+  <form method="post" action="{{ url_for('auth.register') }}" accept-charset="utf-8">
+    {{ form.name.label }}{{ form.name(value=name|default(''), autocomplete="username", required=true) }}
+    {{ form.email.label }}{{ form.email(value=email|default(''), autocomplete="email", required=true) }}
+    {{ form.password.label }}{{ form.password(autocomplete="new-password", required=true) }}
+    {{ form.nonce() }}
+    {{ render_extra_fields(form.extra) }}
+    {% if Configs.tos_or_privacy %}
+    <p class="auth-policy">
+      By registering, you agree to the
+      <a href="{{ Configs.privacy_link }}">privacy policy</a> and
+      <a href="{{ Configs.tos_link }}">terms of service</a>.
+    </p>
+    {% endif %}
+    <button class="action primary" type="submit">Submit recruitment file</button>
+  </form>
+  {% endwith %}
+  <p>Already recruited? <a href="{{ url_for('auth.login', next=url_for('kn1ghts.index')) }}">Sign in</a></p>
+{% endblock %}
