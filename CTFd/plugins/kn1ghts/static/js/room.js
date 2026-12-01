@@ -14,7 +14,8 @@ let current;
 function showRoute({ focus = false } = {}) {
   const hash = location.hash.slice(1);
   if (hash === "main") return;
-  const next = views.has(hash) ? hash : "landing";
+  const route = hash.startsWith("missions/") ? "missions" : hash;
+  const next = views.has(route) ? route : "landing";
   const inRoom = next !== "landing";
   masthead.hidden = !inRoom;
   shell.hidden = !inRoom;
