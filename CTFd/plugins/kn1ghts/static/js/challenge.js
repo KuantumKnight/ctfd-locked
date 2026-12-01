@@ -4,6 +4,7 @@ const solved = (state) => ["solved", "completed"].includes(state);
 const outcomes = {
   correct: "Evidence accepted.",
   incorrect: "Evidence did not match. Try again.",
+  partial: "Part of the evidence matched. This stage is still open.",
   already_solved: "Your team has already completed this stage.",
 };
 
@@ -284,7 +285,8 @@ export function mountChallenge(
         "The connection was interrupted. Checking team progress…";
     }
     setBusy(false);
-    if (outcome !== "incorrect") await refreshOnly(request, outcome);
+    if (outcome !== "incorrect" && outcome !== "partial")
+      await refreshOnly(request, outcome);
     if (active === request && !form.hidden) input.focus();
   });
 

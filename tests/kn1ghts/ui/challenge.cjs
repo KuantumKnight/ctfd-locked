@@ -131,6 +131,11 @@ async function main() {
       assert.deepEqual(fixture.detailReads, ["stages/71"]);
       await screenshot(page, "challenge-" + width + ".png");
       await attempt(page, "Evidence did not match");
+      fixture.respond("partial");
+      await attempt(
+        page,
+        "Part of the evidence matched. This stage is still open.",
+      );
       fixture.respond("ratelimited");
       await attempt(page, "Submission limit reached. Try again in 10 seconds.");
       fixture.respond("restricted");
@@ -152,7 +157,7 @@ async function main() {
       await page.getByRole("button", { name: "Stage 2 · Available" }).waitFor();
       await page.getByRole("button", { name: "Stage 1 · Completed" }).waitFor();
       assert.equal(fixture.actions.at(-1), original);
-      assert.equal(fixture.actions.length, 5);
+      assert.equal(fixture.actions.length, 6);
       assert.deepEqual(fixture.detailReads, ["stages/71"]);
       assert.equal(
         await page.getByLabel("Flag", { exact: true }).isVisible(),
