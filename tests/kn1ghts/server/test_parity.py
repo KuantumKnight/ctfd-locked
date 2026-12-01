@@ -211,6 +211,7 @@ def test_onboarding_presentation_uses_native_account_handlers(competition):
         }
     )
     client = app.test_client()
+    app.jinja_env.cache.clear()
     assert client.get("/login?next=//outside.example").data == b"Login /kn1ghts/ "
     assert client.get("/login?next=/settings").data == b"Login /settings "
     assert client.get("/register").data == b"Register /kn1ghts/"
