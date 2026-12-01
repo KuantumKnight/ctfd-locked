@@ -45,8 +45,12 @@ def progress_revision(team_id, *, lock=False):
     )
     if lock:
         query = query.with_for_update(read=True)
-    latest = query.first()
-    return str(latest.id if latest else 0)
+    solves = [str(solve_id) for (solve_id,) in query]
+    if not solves:
+        return "0"
+    from CTFd.utils.security.signing import hmac
+
+    return hmac(f"kn1ghts:progress:{team_id}:" + ",".join(solves))
 
 
 def valid_command_key(value):
@@ -133,7 +137,11 @@ def finish_attempt(result):
                 )
             )
     db.session.commit()
-    if data is not None and data.get("status") == "correct":
+    if (
+        data is not None
+        and data.get("status") in ("correct", "incorrect", "partial")
+        and not getattr(g, "kn1ghts_attempt_replay", False)
+    ):
         clear_standings()
         clear_challenges()
     return result

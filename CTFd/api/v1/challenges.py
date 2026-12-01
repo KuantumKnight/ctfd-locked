@@ -981,8 +981,9 @@ class ChallengeAttempt(Resource):
                                 },
                             }
 
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",
@@ -1002,8 +1003,9 @@ class ChallengeAttempt(Resource):
                         chal_class.partial(
                             user=user, team=team, challenge=challenge, request=request
                         )
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",
@@ -1023,8 +1025,9 @@ class ChallengeAttempt(Resource):
                         chal_class.fail(
                             user=user, team=team, challenge=challenge, request=request
                         )
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",
