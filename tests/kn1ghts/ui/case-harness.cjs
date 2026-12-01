@@ -67,6 +67,7 @@ async function screenshot(page, name) {
     await page.screenshot({
       path: path.join(screenshotDir, name),
       fullPage: true,
+      animations: "disabled",
     });
 }
 
