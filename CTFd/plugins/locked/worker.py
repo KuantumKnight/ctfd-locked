@@ -71,44 +71,58 @@ def generate_artifact(artifact_id):
     if not row or row.status == "ready":
         return
     issued = Assignment.query.get(row.assignment_id)
-    challenge = LockedChallenge.query.get(issued.challenge_id)
-    if issued.revision != challenge.revision:
-        row.status, row.error = "failed", "This revision has been superseded"
+    challenge = service.assignment_challenge(issued)
+    db.session.refresh(row, with_for_update=True)
+    if row.status not in ("queued", "generating"):
+        return
+    if not challenge or not challenge.manifest.get("generator"):
+        row.status, row.error = "failed", "This artifact is no longer available"
         db.session.commit()
         return
+    generator = GENERATORS[challenge.manifest["generator"]]
+    assignment = AssignmentInput(
+        issued.id,
+        issued.team_id,
+        issued.challenge_id,
+        issued.revision,
+        service.vault().decrypt(issued.seed_cipher),
+        service.vault().decrypt(issued.flag_cipher),
+    )
     row.status = "generating"
     db.session.commit()
-    generated = GENERATORS[challenge.manifest["generator"]](
-        AssignmentInput(
-            issued.id,
-            issued.team_id,
-            issued.challenge_id,
-            issued.revision,
-            service.vault().decrypt(issued.seed_cipher),
-            service.vault().decrypt(issued.flag_cipher),
-        )
-    ).validate()
+    generated = generator(assignment).validate()
     root = Path(
         os.environ.get("LOCKED_ARTIFACT_ROOT", ".data/locked/artifacts")
     ).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    name = f"{row.id}.bin"
+    name = f"{artifact_id}.bin"
     temporary = root / (name + "." + secrets.token_hex(8) + ".partial")
-    temporary.write_bytes(generated.content)
-    temporary.replace(root / name)
-    row.location, row.filename, row.content_type = (
-        name,
-        generated.filename,
-        generated.content_type,
-    )
-    row.status, row.error = "ready", None
-    service.event(
-        "artifact.ready",
-        issued.team_id,
-        issued.challenge_id,
-        details={"artifact_id": row.id},
-    )
-    db.session.commit()
+    try:
+        temporary.write_bytes(generated.content)
+        challenge = service.assignment_challenge(issued)
+        db.session.refresh(row, with_for_update=True)
+        if row.status != "generating":
+            return
+        if not challenge:
+            row.status, row.error = "failed", "This artifact is no longer available"
+            db.session.commit()
+            return
+        temporary.replace(root / name)
+        row.location, row.filename, row.content_type = (
+            name,
+            generated.filename,
+            generated.content_type,
+        )
+        row.status, row.error = "ready", None
+        service.event(
+            "artifact.ready",
+            assignment.team_id,
+            assignment.challenge_id,
+            details={"artifact_id": artifact_id},
+        )
+        db.session.commit()
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def provision(instance_id):

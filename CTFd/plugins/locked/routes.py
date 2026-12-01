@@ -271,9 +271,16 @@ def artifact(challenge_id):
     user, team, challenge = service.accessible(challenge_id)
     if not challenge.manifest.get("generator"):
         abort(404)
-    service.lock_team(team.id)
-    issued = service.assignment(team, challenge)
-    row = Artifact.query.filter_by(assignment_id=issued.id).first()
+    issued = (
+        service.assignment(team, challenge)
+        if request.method == "POST"
+        else service.current_assignment(team, challenge)
+    )
+    row = (
+        Artifact.query.filter_by(assignment_id=issued.id).with_for_update().first()
+        if issued
+        else None
+    )
     if not row and request.method == "POST":
         row = Artifact(assignment_id=issued.id)
         db.session.add(row)
@@ -306,7 +313,12 @@ def download(artifact_id):
         denied_access(team.id, user.id, issued.challenge_id, "artifact", artifact_id)
         abort(404)
     _, _, challenge = service.accessible(issued.challenge_id)
-    if issued.revision != challenge.revision or row.status != "ready":
+    db.session.refresh(row, with_for_update={"read": True})
+    if (
+        issued.revision != challenge.revision
+        or row.status != "ready"
+        or not row.location
+    ):
         abort(409, "Artifact is not available for the current revision")
     root = Path(
         os.environ.get("LOCKED_ARTIFACT_ROOT", ".data/locked/artifacts")
@@ -321,14 +333,16 @@ def download(artifact_id):
         user.id,
         details={"artifact_id": row.id},
     )
-    db.session.commit()
-    return send_file(
+    response = send_file(
         path,
         as_attachment=True,
         download_name=row.filename,
         mimetype=row.content_type,
-        max_age=0,
+        conditional=False,
+        etag=False,
     )
+    db.session.commit()
+    return response
 
 
 def denied_access(team_id, user_id, challenge_id, resource, resource_id):
