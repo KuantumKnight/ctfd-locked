@@ -1,13 +1,16 @@
 """Disposable Compose verification for real runner teardown after wave withdrawal."""
+import json
 import secrets
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from urllib.parse import urlencode, urlsplit
 
 import requests
 
-from scripts.locked_stack_smoke import api, nonce, wait_for
+from scripts.locked_stack_smoke import api, nonce, solve_records, wait_for
 
 BASE = "https://localhost:8444"
 CA = "deploy/secrets/dev.crt"
@@ -104,6 +107,33 @@ def main():
         "POST",
         {"revision_id": rules["revision_id"]},
     )
+    mate_user = api(
+        admin,
+        BASE,
+        "/users",
+        "POST",
+        {
+            "name": "mate",
+            "email": "mate@example.test",
+            "password": password,
+            "verified": True,
+        },
+    )
+    api(
+        admin,
+        BASE,
+        f"/teams/{team['id']}/members",
+        "POST",
+        {"user_id": mate_user["id"]},
+    )
+    mate = login("mate", password)
+    api(
+        mate,
+        BASE,
+        "/kn1ghts/rules/accept",
+        "POST",
+        {"revision_id": rules["revision_id"]},
+    )
     ids = []
     for idx in range(5):
         challenge = {
@@ -189,7 +219,55 @@ def main():
         )
         assert opened in (b"302", b"303"), opened
         evidence = curl + [grant["gateway"] + "/evidence"]
-        assert subprocess.check_output(evidence) == b"200"
+        evidence_data = Path(tmp) / "evidence.json"
+        download = [
+            str(evidence_data) if item == "/dev/null" else item for item in evidence
+        ]
+        assert subprocess.check_output(download) == b"200"
+        flag = solve_records(json.loads(evidence_data.read_bytes()))
+        barrier = Barrier(2)
+
+        def attempt(native):
+            barrier.wait(timeout=10)
+            if native:
+                return api(
+                    player,
+                    BASE,
+                    "/challenges/attempt",
+                    "POST",
+                    {
+                        "challenge_id": ids[0],
+                        "submission": flag,
+                        "command_key": "native",
+                    },
+                )
+            return api(
+                mate,
+                BASE,
+                f"/kn1ghts/stages/{ids[0]}/attempt",
+                "POST",
+                {"submission": flag, "command_key": "immersive"},
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(attempt, [True, False]))
+        assert sorted(row["status"] for row in outcomes) == [
+            "already_solved",
+            "correct",
+        ]
+        case = api(mate, BASE, "/kn1ghts/missions/withdrawal")
+        assert case["stages"] == [
+            {"ordinal": 1, "state": "solved", "challenge_ref": ids[0]},
+            {"ordinal": 2, "state": "available", "challenge_ref": ids[1]},
+        ]
+        assert (
+            player.get(BASE + f"/api/v1/challenges/{ids[2]}", timeout=20).status_code
+            == 404
+        )
+        print(
+            "Docker progression passed: concurrent native and immersive Locked solves scored once and opened the next stage."
+        )
+
         assert command("withdraw", state["version"])["state"] == "withdrawn"
         assert player.get(BASE + "/api/v1" + path, timeout=20).status_code == 404
         assert subprocess.check_output(evidence) in (b"401", b"403", b"404")
