@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from flask import Blueprint
+from flask import Blueprint, g, has_request_context
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.exceptions.challenges import (
@@ -44,8 +44,6 @@ class ChallengeResponse:
 
 
 def store_submission():
-    from flask import g, has_request_context
-
     if has_request_context() and getattr(g, "kn1ghts_atomic_attempt", False):
         db.session.flush()
     else:
@@ -275,6 +273,12 @@ class BaseChallenge(object):
             store_submission()
         except IntegrityError as e:
             db.session.rollback()
+            if has_request_context() and getattr(g, "kn1ghts_atomic_attempt", False):
+                persisted = Solves.query.filter_by(
+                    team_id=solve.team_id, challenge_id=solve.challenge_id
+                ).first()
+                if persisted is None:
+                    raise
             raise ChallengeSolveException(
                 f"Duplicate solve for user {user.id} on challenge {challenge.id}"
             ) from e
