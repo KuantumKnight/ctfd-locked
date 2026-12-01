@@ -1,4 +1,4 @@
-"""Disposable Compose verification for real runner teardown after wave withdrawal."""
+"""Disposable Compose verification for private delivery, progression and teardown."""
 import json
 import secrets
 import subprocess
@@ -134,6 +134,36 @@ def main():
         "POST",
         {"revision_id": rules["revision_id"]},
     )
+    second_team = api(
+        admin, BASE, "/teams", "POST", {"name": "second-team", "password": password}
+    )
+    second_user = api(
+        admin,
+        BASE,
+        "/users",
+        "POST",
+        {
+            "name": "second",
+            "email": "second@example.test",
+            "password": password,
+            "verified": True,
+        },
+    )
+    api(
+        admin,
+        BASE,
+        f"/teams/{second_team['id']}/members",
+        "POST",
+        {"user_id": second_user["id"]},
+    )
+    second = login("second", password)
+    api(
+        second,
+        BASE,
+        "/kn1ghts/rules/accept",
+        "POST",
+        {"revision_id": rules["revision_id"]},
+    )
     ids = []
     for idx in range(5):
         challenge = {
@@ -146,7 +176,12 @@ def main():
         }
         if idx == 0:
             challenge.update(
-                type="locked", manifest={"template": "web-example", "protocol": "web"}
+                type="locked",
+                manifest={
+                    "template": "web-example",
+                    "protocol": "web",
+                    "generator": "forensic-v1",
+                },
             )
         ids.append(api(admin, BASE, "/challenges", "POST", challenge)["id"])
     wave = api(
@@ -182,7 +217,61 @@ def main():
     path = f"/locked/challenges/{ids[0]}/instance"
     assert player.get(BASE + "/api/v1" + path, timeout=20).status_code == 404
     state = command("publish", wave["version"])
-    api(player, BASE, path, "POST", {})
+    artifact_path = f"/locked/challenges/{ids[0]}/artifact"
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        statuses = list(
+            pool.map(
+                lambda user: api(user, BASE, artifact_path, "POST", {}),
+                [player, mate, second],
+            )
+        )
+    assert all(row["status"] in ("queued", "generating", "ready") for row in statuses)
+    artifact_urls = [
+        BASE
+        + wait_for(
+            lambda: api(user, BASE, artifact_path), lambda row: row["status"] == "ready"
+        )["download"]
+        for user in (player, second)
+    ]
+    assert artifact_urls[0] != artifact_urls[1]
+    first, other = [
+        user.get(url, timeout=20) for user, url in zip((player, second), artifact_urls)
+    ]
+    for download in (first, other):
+        assert download.status_code == 200
+        assert download.headers["Cache-Control"] == "no-store"
+        assert "ETag" not in download.headers
+    assert first.content != other.content
+    assert mate.get(artifact_urls[0], timeout=20).content == first.content
+    for unauthorized in (second, browser()):
+        denial = unauthorized.get(artifact_urls[0], timeout=20, allow_redirects=False)
+        assert denial.status_code in (401, 404)
+        assert (
+            denial.headers["Cache-Control"] == "no-store"
+            and first.content not in denial.content
+        )
+    print(
+        "Docker artifact isolation passed through the HTTPS proxy with two teams and a shared-team session."
+    )
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        requested = list(
+            pool.map(
+                lambda user: api(user, BASE, path, "POST", {}), [player, mate, second]
+            )
+        )
+    assert requested[0]["id"] == requested[1]["id"] != requested[2]["id"]
+    second_id = wait_for(
+        lambda: api(second, BASE, path), lambda row: row["status"] == "running"
+    )["id"]
+    stop = f"/locked/instances/{second_id}/stop"
+    for _ in range(2):
+        assert api(second, BASE, stop, "POST", {})["status"] in ("stopping", "stopped")
+    wait_for(lambda: api(second, BASE, path), lambda row: row["status"] == "stopped")
+    assert not resources("container", second_id) and not resources("network", second_id)
+    print(
+        "Docker stop passed: two stop requests removed the second team's container and network."
+    )
     instance = wait_for(
         lambda: api(player, BASE, path), lambda row: row["status"] == "running"
     )
@@ -218,12 +307,24 @@ def main():
             input=urlencode({"ticket": grant["ticket"]}).encode(),
         )
         assert opened in (b"302", b"303"), opened
+        assert (
+            subprocess.check_output(
+                curl + ["--data-binary", "@-", grant["gateway"] + "/_locked/open"],
+                input=urlencode({"ticket": grant["ticket"]}).encode(),
+            )
+            == b"401"
+        )
         evidence = curl + [grant["gateway"] + "/evidence"]
         evidence_data = Path(tmp) / "evidence.json"
         download = [
             str(evidence_data) if item == "/dev/null" else item for item in evidence
         ]
-        assert subprocess.check_output(download) == b"200"
+        headers = Path(tmp) / "headers"
+        assert (
+            subprocess.check_output(download + ["--dump-header", str(headers)])
+            == b"200"
+        )
+        assert "cache-control: no-store" in headers.read_text().lower()
         flag = solve_records(json.loads(evidence_data.read_bytes()))
         barrier = Barrier(2)
 
@@ -270,7 +371,13 @@ def main():
 
         assert command("withdraw", state["version"])["state"] == "withdrawn"
         assert player.get(BASE + "/api/v1" + path, timeout=20).status_code == 404
-        assert subprocess.check_output(evidence) in (b"401", b"403", b"404")
+        assert subprocess.check_output(evidence + ["--dump-header", str(headers)]) in (
+            b"401",
+            b"403",
+            b"404",
+        )
+        assert "cache-control: no-store" in headers.read_text().lower()
+        assert player.get(artifact_urls[0], timeout=20).status_code == 404
         wait_for(
             lambda: (
                 resources("container", instance_id),
