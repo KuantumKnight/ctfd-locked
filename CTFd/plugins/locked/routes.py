@@ -970,7 +970,10 @@ def revision(challenge_id):
         abort(400, "Explicit confirmation is required to publish a revision")
     row.manifest = service.validate_manifest(data.get("manifest"))
     row.revision += 1
-    for instance in Instance.query.filter_by(challenge_id=row.id).all():
+    for instance in Instance.query.filter(
+        Instance.challenge_id == row.id,
+        Instance.status.in_(("queued", "starting", "running", "stopping", "failed")),
+    ).with_for_update():
         instance.status = "stopping"
         instance.generation += 1
         Grant.query.filter_by(instance_id=instance.id).update({"revoked": True})
