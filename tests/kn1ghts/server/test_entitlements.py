@@ -74,6 +74,7 @@ def test_publication_projection_and_native_denial_matrix(
         "title": "Private training dossier",
         "state": "released",
         "revision": 1,
+        "progress_revision": "0",
         "sections": [
             {
                 "id": 1,

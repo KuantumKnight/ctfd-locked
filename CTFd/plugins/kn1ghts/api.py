@@ -58,6 +58,8 @@ def session_error(error):
         error.response is not None and error.response.status_code == 302
     ):
         return failure(401, "auth_required", "Sign in to continue.")
+    if error.code == 404:
+        return failure(404, "not_found", "Resource not found.")
     if error.code == 403:
         return failure(403, "forbidden", "This request is forbidden.")
     return error
@@ -266,18 +268,20 @@ def staff_wave_command(wave_id):
 def player_missions(slug=None):
     from CTFd.plugins.kn1ghts.models import Mission
     from CTFd.plugins.kn1ghts.policy import participant_denial
+    from CTFd.plugins.kn1ghts.progression import progress_revision
     from CTFd.plugins.kn1ghts.projections import (
-        first_by_mission,
         mission_projection,
         mission_rows,
+        stages_by_mission,
     )
 
-    denied = participant_denial(get_current_user())
+    user = get_current_user()
+    denied = participant_denial(user)
     if denied:
         if slug is None:
             return failure(*denied)
         return failure(404, "not_found", "Mission not found.")
-    first = first_by_mission()
+    first = stages_by_mission()
     query = mission_rows()
     if slug is not None:
         row = query.filter(Mission.slug == slug).first()
@@ -287,10 +291,11 @@ def player_missions(slug=None):
             if projection is not None:
                 if (
                     projection["state"] == "released"
-                    and first[mission.id][1] == revision.id
+                    and first[mission.id][0] == revision.id
                 ):
                     projection.update(
                         revision=revision.revision_no,
+                        progress_revision=progress_revision(user.team_id),
                         sections=[
                             {
                                 "id": index,
@@ -300,13 +305,7 @@ def player_missions(slug=None):
                             }
                             for index, section in enumerate(revision.sections, 1)
                         ],
-                        stages=[
-                            {
-                                "ordinal": 1,
-                                "state": "available",
-                                "challenge_ref": first[mission.id][0],
-                            }
-                        ],
+                        stages=first[mission.id][1],
                     )
                 elif projection["state"] == "released":
                     return failure(404, "not_found", "Mission not found.")
@@ -338,9 +337,9 @@ def player_missions(slug=None):
 def staff_preview():
     from CTFd.plugins.kn1ghts.models import Mission, MissionRevision, Wave
     from CTFd.plugins.kn1ghts.projections import (
-        first_by_mission,
         mission_projection,
         mission_rows,
+        stages_by_mission,
     )
 
     if get_current_user().type != "admin":
@@ -359,7 +358,7 @@ def staff_preview():
     )
     if wave_id is None:
         return failure(404, "not_found", "Wave revision not found.")
-    first = first_by_mission(synthetic=True)
+    first = stages_by_mission(synthetic=True)
     items = [
         projection
         for mission, revision, wave in mission_rows()
@@ -369,3 +368,46 @@ def staff_preview():
         is not None
     ]
     return jsonify(success=True, data={"items": items})
+
+
+@api.post("/stages/<int:ref>/attempt")
+def stage_attempt(ref):
+    from CTFd.api.v1.challenges import ChallengeAttempt
+    from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
+
+    user = get_current_user()
+    denied = participant_denial(user)
+    if denied:
+        return failure(*denied)
+    if user.type == "admin":
+        return failure(403, "staff_preview_required", "Use challenge preview as staff.")
+    require_stage(ref, lock=True, user=user)
+    return ChallengeAttempt().post(stage_ref=ref)
+
+
+@api.get("/stages/<int:ref>")
+def stage_detail(ref):
+    from CTFd.api.v1.challenges import Challenge
+    from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
+
+    user = get_current_user()
+    if participant_denial(user):
+        return failure(404, "not_found", "Stage not found.")
+    require_stage(ref, user=user)
+    result = Challenge().get(ref)
+    if not isinstance(result, dict) or not result.get("success"):
+        return result
+    challenge = result["data"]
+    return jsonify(
+        success=True,
+        data={
+            "challenge_id": challenge["id"],
+            "name": challenge["name"],
+            "description": challenge["description"],
+            "points": challenge["value"],
+            "hints": challenge["hints"],
+            "files": challenge["files"],
+            "locked": challenge.get("locked"),
+            "solution_id": challenge["solution_id"],
+        },
+    )

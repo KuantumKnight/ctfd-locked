@@ -43,12 +43,21 @@ class ChallengeResponse:
         yield self.message
 
 
+def store_submission():
+    from flask import g, has_request_context
+
+    if has_request_context() and getattr(g, "kn1ghts_atomic_attempt", False):
+        db.session.flush()
+    else:
+        db.session.commit()
+
+
 def calculate_value(challenge):
     f = DECAY_FUNCTIONS.get(challenge.function, logarithmic)
     value = f(challenge)
 
     challenge.value = value
-    db.session.commit()
+    store_submission()
     return challenge
 
 
@@ -224,7 +233,7 @@ class BaseChallenge(object):
             provided=submission,
         )
         db.session.add(partial)
-        db.session.commit()
+        store_submission()
 
     @classmethod
     def ratelimited(cls, user, team, challenge, request):
@@ -238,7 +247,7 @@ class BaseChallenge(object):
             provided=submission,
         )
         db.session.add(partial)
-        db.session.commit()
+        store_submission()
 
     @classmethod
     def solve(cls, user, team, challenge, request):
@@ -263,7 +272,7 @@ class BaseChallenge(object):
 
         try:
             db.session.add(solve)
-            db.session.commit()
+            store_submission()
         except IntegrityError as e:
             db.session.rollback()
             raise ChallengeSolveException(
@@ -294,7 +303,7 @@ class BaseChallenge(object):
             provided=submission,
         )
         db.session.add(wrong)
-        db.session.commit()
+        store_submission()
 
 
 class CTFdStandardChallenge(BaseChallenge):

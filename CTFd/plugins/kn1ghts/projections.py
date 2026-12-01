@@ -2,7 +2,8 @@ from flask import Blueprint, abort, make_response, render_template
 from jinja2 import TemplateNotFound
 
 from CTFd.models import Challenges, db
-from CTFd.plugins.kn1ghts.models import ActiveStage
+from CTFd.plugins.kn1ghts.models import ActiveStage, Stage
+from CTFd.plugins.kn1ghts.progression import accepted
 from CTFd.utils.decorators import admins_only
 from CTFd.utils.user import get_current_user
 
@@ -46,11 +47,11 @@ def staff_console():
     return response
 
 
-def mission_projection(mission, revision, wave, first_by_mission):
+def mission_projection(mission, revision, wave, visible_stages):
     if wave.status == "withdrawn":
         return None
-    if mission.id in first_by_mission:
-        if first_by_mission[mission.id][1] != revision.id:
+    if mission.id in visible_stages:
+        if visible_stages[mission.id][0] != revision.id:
             return None
         return {"slug": mission.slug, "title": revision.title, "state": "released"}
     if revision.public_teaser is not None:
@@ -87,10 +88,10 @@ def mission_rows():
     )
 
 
-def first_by_mission(*, synthetic=False):
+def stages_by_mission(*, synthetic=False):
     from CTFd.plugins.kn1ghts.models import Mission, MissionRevision
     from CTFd.plugins.kn1ghts.policy import (
-        active_first_stages,
+        active_stages,
         mission_content_open,
         prerequisites_met,
     )
@@ -98,13 +99,29 @@ def first_by_mission(*, synthetic=False):
     if not mission_content_open():
         return {}
     user = None if synthetic else get_current_user()
-    return {
-        mission_id: (challenge_id, revision_id)
-        for mission_id, challenge_id, revision_id, requirements in active_first_stages().with_entities(
+    team_id = user.team_id if user else None
+    projections = {}
+    rows = (
+        active_stages(team_id)
+        .with_entities(
             Mission.id,
             ActiveStage.challenge_id,
             MissionRevision.id,
             Challenges.requirements,
+            Stage.ordinal,
+            accepted(Stage.challenge_id, team_id),
         )
-        if prerequisites_met(requirements, user)
-    }
+        .order_by(Stage.ordinal)
+    )
+    for mission_id, challenge_id, revision_id, requirements, ordinal, solved in rows:
+        if not prerequisites_met(requirements, user):
+            continue
+        _, stages = projections.setdefault(mission_id, (revision_id, []))
+        stages.append(
+            {
+                "ordinal": ordinal,
+                "state": "solved" if solved else "available",
+                "challenge_ref": challenge_id,
+            }
+        )
+    return projections
