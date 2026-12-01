@@ -1,7 +1,7 @@
 import threading
 import uuid
 
-from flask import current_app, g, has_app_context, has_request_context, request
+from flask import abort, current_app, g, has_app_context, has_request_context, request
 from sqlalchemy import event as sql_event
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
@@ -49,6 +49,19 @@ def prepare_submission(user, team):
 
 
 def before_request():
+    if (
+        request.endpoint
+        in {
+            "locked.artifact",
+            "locked.instance",
+            "locked.instance_action",
+            "locked.ticket",
+        }
+        and request.method == "POST"
+        and request.headers.get("Authorization")
+        and not request.is_json
+    ):
+        abort(401)
     g.locked_correlation = str(uuid.uuid4())
     g.locked_admin = is_admin()
     if g.locked_admin and request.method in ("POST", "PATCH", "DELETE"):

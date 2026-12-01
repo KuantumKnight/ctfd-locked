@@ -140,6 +140,14 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.middleware("http")
+async def private_responses(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 @app.put("/manage/v1/instances/{instance_id}")
 def provision(
     instance_id: int,
@@ -217,8 +225,6 @@ async def open_instance(request: Request):
         path="/",
         max_age=1800,
     )
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -333,11 +339,20 @@ async def web_proxy(path: str, request: Request):
     response_headers = {
         k: v
         for k, v in upstream.headers.items()
-        if k.lower() not in _HOP | {"set-cookie", "content-encoding"}
+        if k.lower()
+        not in _HOP
+        | {
+            "set-cookie",
+            "content-encoding",
+            "age",
+            "cache-control",
+            "expires",
+            "cdn-cache-control",
+            "surrogate-control",
+            "pragma",
+        }
+        and not k.lower().startswith("x-accel-")
     }
-    response_headers.update(
-        {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-    )
 
     async def body():
         try:

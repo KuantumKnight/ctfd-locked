@@ -6,8 +6,14 @@ services:
       dockerfile: runner/Dockerfile
     restart: unless-stopped
     network_mode: host
-    env_file: ../.env.runner
     environment:
+      LOCKED_PLATFORM_URL: ${LOCKED_PLATFORM_URL:?Set runner management URL}
+      LOCKED_SERVICE_TOKEN: ${LOCKED_SERVICE_TOKEN:?Set runner service token}
+      LOCKED_GATEWAY_DOMAIN: ${LOCKED_GATEWAY_DOMAIN:?Set gateway domain}
+      LOCKED_RUNNER_CAPACITY: ${LOCKED_RUNNER_CAPACITY:-20}
+      LOCKED_CA: ${LOCKED_CA:?Set management CA path}
+      LOCKED_CLIENT_CERT: ${LOCKED_CLIENT_CERT:?Set runner client certificate path}
+      LOCKED_CLIENT_KEY: ${LOCKED_CLIENT_KEY:?Set runner client key path}
       LOCKED_CATALOG: /etc/locked/catalog.json
       LOCKED_RUNNER_STATE: /state/runner.db
     volumes:

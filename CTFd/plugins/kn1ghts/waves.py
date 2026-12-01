@@ -135,7 +135,7 @@ def withdraw(wave, now):
     ids = [stage.challenge_id for stage in ActiveStage.query.filter_by(wave_id=wave.id)]
     for instance in Instance.query.filter(
         Instance.challenge_id.in_(ids),
-        Instance.status.in_(("queued", "starting", "running", "stopping")),
+        Instance.status.in_(("queued", "starting", "running", "stopping", "failed")),
     ).with_for_update():
         instance.status = "stopping"
         instance.generation += 1

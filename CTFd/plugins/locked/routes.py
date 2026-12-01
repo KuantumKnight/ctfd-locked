@@ -4,6 +4,7 @@ import ipaddress
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -18,11 +19,11 @@ from flask import (
     send_file,
     send_from_directory,
 )
+from sqlalchemy.exc import OperationalError
 from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Challenges, Teams, Users, db
 from CTFd.plugins import bypass_csrf_protection
-from CTFd.utils.dates import ctf_ended, ctf_paused, ctftime
 from CTFd.utils.user import get_current_user, is_admin
 from locked_core.security import public_destination
 
@@ -48,6 +49,27 @@ bp = Blueprint("locked", __name__)
 
 def output(data, code=200):
     return jsonify(success=True, data=data), code
+
+
+def retry_resource_transaction(view):
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        for attempt in range(4):
+            try:
+                return view(*args, **kwargs)
+            except OperationalError as exc:
+                if db.engine.dialect.name not in ("mysql", "mariadb") or exc.orig.args[
+                    0
+                ] not in (1205, 1213):
+                    raise
+                db.session.rollback()
+                if attempt < 3:
+                    time.sleep((0.005 * (2**attempt)) + secrets.randbelow(10) / 1000)
+        response = jsonify(success=False, error="Resource busy; refresh and retry")
+        response.headers["Retry-After"] = "1"
+        return response, 503
+
+    return wrapped
 
 
 def payload():
@@ -267,13 +289,21 @@ def restriction_status():
 @bp.route(
     "/api/v1/locked/challenges/<int:challenge_id>/artifact", methods=["GET", "POST"]
 )
+@retry_resource_transaction
 def artifact(challenge_id):
     user, team, challenge = service.accessible(challenge_id)
     if not challenge.manifest.get("generator"):
         abort(404)
-    service.lock_team(team.id)
-    issued = service.assignment(team, challenge)
-    row = Artifact.query.filter_by(assignment_id=issued.id).first()
+    issued = (
+        service.assignment(team, challenge)
+        if request.method == "POST"
+        else service.current_assignment(team, challenge)
+    )
+    row = (
+        Artifact.query.filter_by(assignment_id=issued.id).with_for_update().first()
+        if issued
+        else None
+    )
     if not row and request.method == "POST":
         row = Artifact(assignment_id=issued.id)
         db.session.add(row)
@@ -306,7 +336,12 @@ def download(artifact_id):
         denied_access(team.id, user.id, issued.challenge_id, "artifact", artifact_id)
         abort(404)
     _, _, challenge = service.accessible(issued.challenge_id)
-    if issued.revision != challenge.revision or row.status != "ready":
+    db.session.refresh(row, with_for_update={"read": True})
+    if (
+        issued.revision != challenge.revision
+        or row.status != "ready"
+        or not row.location
+    ):
         abort(409, "Artifact is not available for the current revision")
     root = Path(
         os.environ.get("LOCKED_ARTIFACT_ROOT", ".data/locked/artifacts")
@@ -321,14 +356,16 @@ def download(artifact_id):
         user.id,
         details={"artifact_id": row.id},
     )
-    db.session.commit()
-    return send_file(
+    response = send_file(
         path,
         as_attachment=True,
         download_name=row.filename,
         mimetype=row.content_type,
-        max_age=0,
+        conditional=False,
+        etag=False,
     )
+    db.session.commit()
+    return response
 
 
 def denied_access(team_id, user_id, challenge_id, resource, resource_id):
@@ -359,24 +396,44 @@ def denied_access(team_id, user_id, challenge_id, resource, resource_id):
     db.session.commit()
 
 
+def at_instance_limit(team_id):
+    return (
+        len(
+            Instance.query.with_entities(Instance.id)
+            .filter(
+                Instance.team_id == team_id,
+                Instance.status.in_(("queued", "starting", "running", "stopping")),
+            )
+            .with_for_update()
+            .limit(2)
+            .all()
+        )
+        >= 2
+    )
+
+
 @bp.route(
     "/api/v1/locked/challenges/<int:challenge_id>/instance", methods=["GET", "POST"]
 )
+@retry_resource_transaction
 def instance(challenge_id):
     user, team, challenge = service.accessible(challenge_id)
     if not challenge.manifest.get("template"):
         abort(404)
-    service.lock_team(team.id)
-    issued = service.assignment(team, challenge)
-    row = Instance.query.filter_by(assignment_id=issued.id).first()
+    issued = (
+        service.assignment(team, challenge)
+        if request.method == "POST"
+        else service.current_assignment(team, challenge)
+    )
+    row = (
+        Instance.query.filter_by(assignment_id=issued.id).with_for_update().first()
+        if issued
+        else None
+    )
     if request.method == "POST" and (
         not row or row.status in ("stopped", "expired", "failed")
     ):
-        active = Instance.query.filter(
-            Instance.team_id == team.id,
-            Instance.status.in_(("queued", "starting", "running", "stopping")),
-        ).count()
-        if active >= 2:
+        if at_instance_limit(team.id):
             abort(409, "Two active instances per team are allowed")
         if not row:
             row = Instance(
@@ -400,6 +457,7 @@ def instance(challenge_id):
 
 
 @bp.post("/api/v1/locked/instances/<int:instance_id>/<action>")
+@retry_resource_transaction
 def instance_action(instance_id, action):
     user, team = service.actor()
     row = Instance.query.get_or_404(instance_id)
@@ -407,32 +465,30 @@ def instance_action(instance_id, action):
         denied_access(team.id, user.id, row.challenge_id, "instance", instance_id)
         abort(404)
     _, _, challenge = service.accessible(row.challenge_id)
-    service.lock_team(team.id)
-    db.session.refresh(row)
+    db.session.refresh(row, with_for_update=True)
     if Assignment.query.get(row.assignment_id).revision != challenge.revision:
         abort(409, "Start the current revision's instance")
     if action == "extend":
-        if row.status != "running":
+        if row.status != "running" or row.expires_at <= utcnow():
             abort(409)
         row.expires_at = utcnow() + timedelta(minutes=30)
-        service.enqueue("extend", row.id, f"extend:{row.id}:{secrets.token_hex(8)}")
+        service.enqueue(
+            "extend", row.id, f"extend:{row.id}:{row.generation}:{secrets.token_hex(8)}"
+        )
     elif action in ("reset", "stop"):
-        if row.status not in ("running", "failed"):
+        if action == "stop" and row.status in ("stopping", "stopped", "expired"):
+            return output(instance_json(row))
+        allowed = ("running", "failed")
+        if action == "stop":
+            allowed += ("queued", "starting")
+        if row.status not in allowed:
             abort(409)
-        if (
-            action == "reset"
-            and row.status == "failed"
-            and Instance.query.filter(
-                Instance.team_id == team.id,
-                Instance.id != row.id,
-                Instance.status.in_(("queued", "starting", "running", "stopping")),
-            ).count()
-            >= 2
-        ):
+        if action == "reset" and row.status == "failed" and at_instance_limit(team.id):
             abort(409, "Two active instances per team are allowed")
         row.generation += 1
         row.status = "queued" if action == "reset" else "stopping"
-        row.expires_at = utcnow() + timedelta(minutes=30)
+        if action == "reset":
+            row.expires_at = utcnow() + timedelta(minutes=30)
         Grant.query.filter_by(instance_id=row.id).update({"revoked": True})
         service.enqueue(
             "instance" if action == "reset" else "stop",
@@ -449,15 +505,18 @@ def instance_action(instance_id, action):
 
 
 @bp.post("/api/v1/locked/instances/<int:instance_id>/ticket")
+@retry_resource_transaction
 def ticket(instance_id):
     user, team = service.actor()
     row = Instance.query.get_or_404(instance_id)
     if row.team_id != team.id:
         denied_access(team.id, user.id, row.challenge_id, "gateway", instance_id)
         abort(404)
-    service.accessible(row.challenge_id)
-    service.lock_team(team.id)
-    db.session.refresh(row)
+    _, _, challenge = service.accessible(row.challenge_id)
+    db.session.refresh(row, with_for_update=True)
+    if Assignment.query.get(row.assignment_id).revision != challenge.revision:
+        abort(409, "Start the current revision's instance")
+    protocol = challenge.manifest.get("protocol", "web")
     if row.status != "running" or row.expires_at <= utcnow():
         abort(409, "Instance is not running")
     token = secrets.token_urlsafe(32)
@@ -476,9 +535,6 @@ def ticket(instance_id):
     gateway = os.environ.get("LOCKED_GATEWAY_DOMAIN", "localhost")
     port = os.environ.get("LOCKED_GATEWAY_PORT", "443")
     suffix = "" if port == "443" else ":" + str(int(port))
-    protocol = LockedChallenge.query.get(row.challenge_id).manifest.get(
-        "protocol", "web"
-    )
     return output(
         {
             "ticket": token,
@@ -497,54 +553,38 @@ def authorize_gateway():
     token = data.get("token", "")
     if not isinstance(token, str) or len(token) > 256:
         abort(401)
-    from CTFd.plugins.kn1ghts.policy import require_stage
-
-    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        preliminary = Grant.query.filter_by(
-            digest=service.vault().digest(token)
-        ).first()
-        instance = Instance.query.get(preliminary.instance_id) if preliminary else None
-        try:
-            require_stage(
-                instance.challenge_id if instance else None,
-                lock=True,
-                team_id=instance.team_id if instance else None,
-            )
-        except HTTPException:
-            abort(401)
-
+    digest = service.vault().digest(token)
+    preliminary = Grant.query.filter_by(digest=digest).first()
+    if not preliminary or preliminary.instance_id != data.get("instance_id"):
+        abort(401)
+    row = Instance.query.get(preliminary.instance_id)
+    if not row:
+        abort(401)
+    try:
+        user, team, challenge = service.lock_resource(
+            Users.query.get(preliminary.user_id),
+            Teams.query.get(preliminary.team_id),
+            row.challenge_id,
+        )
+    except HTTPException:
+        abort(401)
+    db.session.refresh(row, with_for_update={"read": True})
     grant = (
-        Grant.query.filter_by(digest=service.vault().digest(token))
-        .with_for_update()
+        Grant.query.filter_by(digest=digest)
+        .populate_existing()
+        .with_for_update(read=not data.get("exchange"))
         .first()
     )
-    if not grant or grant.revoked or grant.expires_at <= utcnow():
-        abort(401)
-    user, team = Users.query.get(grant.user_id), Teams.query.get(grant.team_id)
-    row = Instance.query.get(grant.instance_id)
-    challenge = LockedChallenge.query.get(row.challenge_id) if row else None
     if (
-        not user
-        or not team
-        or user.team_id != team.id
-        or user.banned
-        or team.banned
-        or not row
+        not grant
+        or grant.revoked
+        or grant.expires_at <= utcnow()
+        or row.team_id != team.id
         or row.status != "running"
         or row.expires_at <= utcnow()
         or row.generation != grant.generation
-        or not challenge
-        or challenge.state != "visible"
-        or not ctftime()
-        or ctf_paused()
-        or ctf_ended()
+        or Assignment.query.get(row.assignment_id).revision != challenge.revision
     ):
-        abort(401)
-    if data.get("instance_id") != row.id:
-        abort(401)
-    try:
-        service.resource_allowed(user, team, challenge)
-    except HTTPException:
         abort(401)
     response = {
         "instance_id": row.id,
@@ -593,12 +633,17 @@ def runner_event():
         db.session.add(state)
     state.value = {"at": utcnow().isoformat(), "capacity": data.get("capacity")}
     if data.get("kind") == "milestone":
-        row = (
-            Instance.query.filter_by(id=data.get("instance_id"))
-            .with_for_update()
-            .first()
-        )
-        if not row or data.get("generation") != row.generation:
+        row = db.session.get(Instance, data.get("instance_id"))
+        if not row or not service.assignment_challenge(
+            db.session.get(Assignment, row.assignment_id)
+        ):
+            abort(409)
+        db.session.refresh(row, with_for_update=True)
+        if (
+            row.status != "running"
+            or row.expires_at <= utcnow()
+            or data.get("generation") != row.generation
+        ):
             abort(409)
         name = data.get("name")
         if not isinstance(name, str) or not re.fullmatch(
@@ -925,7 +970,10 @@ def revision(challenge_id):
         abort(400, "Explicit confirmation is required to publish a revision")
     row.manifest = service.validate_manifest(data.get("manifest"))
     row.revision += 1
-    for instance in Instance.query.filter_by(challenge_id=row.id).all():
+    for instance in Instance.query.filter(
+        Instance.challenge_id == row.id,
+        Instance.status.in_(("queued", "starting", "running", "stopping", "failed")),
+    ).with_for_update():
         instance.status = "stopping"
         instance.generation += 1
         Grant.query.filter_by(instance_id=instance.id).update({"revoked": True})
@@ -1044,15 +1092,22 @@ def retry_job(job_id):
     row = Job.query.filter_by(id=job_id).with_for_update().first_or_404()
     if row.status != "failed":
         abort(409, "Only failed jobs can be retried")
-    row.status, row.error, row.attempts, row.available_at = "pending", None, 0, utcnow()
     if row.kind == "artifact":
-        artifact = Artifact.query.get(row.object_id)
-        if artifact:
-            artifact.status, artifact.error = "queued", None
+        artifact = Artifact.query.filter_by(id=row.object_id).with_for_update().first()
+        if not artifact or artifact.status != "failed":
+            abort(409, "Artifact job has been superseded")
+        artifact.status, artifact.error = "queued", None
     elif row.kind == "instance":
-        instance = Instance.query.get(row.object_id)
-        if instance:
-            instance.status, instance.error = "queued", None
+        instance = Instance.query.filter_by(id=row.object_id).with_for_update().first()
+        generation = int(row.dedup_key.rsplit(":", 1)[1])
+        if (
+            not instance
+            or instance.status != "failed"
+            or instance.generation != generation
+        ):
+            abort(409, "Instance job has been superseded")
+        instance.status, instance.error = "queued", None
+    row.status, row.error, row.attempts, row.available_at = "pending", None, 0, utcnow()
     service.event(
         "job.retried", user_id=get_current_user().id, details={"job_id": row.id}
     )
