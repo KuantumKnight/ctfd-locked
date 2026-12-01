@@ -55,6 +55,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [frontend, lifecycle]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -81,11 +85,22 @@ jobs:
           certutil -A -d "sql:$HOME/.pki/nssdb" -n locked-fixture -t "C,," -i deploy/secrets/dev.crt
           getent hosts localhost
       - name: Run the frontend browser suite against Docker HTTPS
+        if: matrix.scenario == 'frontend'
         env:
           KN1GHTS_ORIGIN: https://localhost:8444
           KN1GHTS_GATEWAY_LOOPBACK: '1'
           NODE_PATH: /tmp/kn-browser/node_modules
         run: NODE_EXTRA_CA_CERTS="$PWD/deploy/secrets/dev.crt" node --require ./scripts/kn_browser_fixture.cjs tests/kn1ghts/ui/resources-live.cjs
+
+      - name: Verify browser outages, lease expiry and TCP against Docker HTTPS
+        if: matrix.scenario == 'lifecycle'
+        env:
+          KN1GHTS_ORIGIN: https://localhost:8444
+          NODE_PATH: /tmp/kn-browser/node_modules
+        run: |
+          python -m venv /tmp/kn-cli
+          /tmp/kn-cli/bin/pip install -r runner/requirements.txt
+          NODE_EXTRA_CA_CERTS="$PWD/deploy/secrets/dev.crt" node --require ./scripts/kn_browser_fixture.cjs scripts/kn_browser_lifecycle.cjs
 
       - name: Collect container status on failure
         if: failure()
