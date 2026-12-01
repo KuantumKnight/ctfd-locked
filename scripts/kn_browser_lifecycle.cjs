@@ -99,7 +99,11 @@ async function dialCli(grant, token) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP *.challenges.localhost 127.0.0.1"] });
+  const flags = ["--host-resolver-rules=MAP *.challenges.localhost 127.0.0.1"];
+  if (process.env.KN_FIXTURE_CERT_SPKI) {
+    flags.push("--ignore-certificate-errors-spki-list=" + process.env.KN_FIXTURE_CERT_SPKI);
+  }
+  const browser = await chromium.launch({ executablePath: process.env.KN1GHTS_CHROMIUM, args: flags });
   try {
     const password = await setup(browser);
     const staff = await browser.newPage();
@@ -180,4 +184,9 @@ async function main() {
   }
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => {
+  const headline = (error.message || "").split("\n")[0];
+  const frames = (error.stack || "").split("\n").filter((line) => line.trimStart().startsWith("at "));
+  console.error(headline, "\n" + frames.join("\n"));
+  process.exitCode = 1;
+});
