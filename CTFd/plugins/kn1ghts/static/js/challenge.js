@@ -1,4 +1,5 @@
 import { caseRequest } from "./case-api.js";
+import { mountResources } from "./resources.js";
 
 const solved = (state) => ["solved", "completed"].includes(state);
 const outcomes = {
@@ -43,7 +44,7 @@ function renderResources(content, data, nativeUrl) {
       typeof file?.name === "string" ? file.name : "Open resource";
     rows.push(link);
   }
-  if ((data.hints?.length || data.locked || data.solution_id) && nativeUrl) {
+  if ((data.hints?.length || data.solution_id) && nativeUrl) {
     const link = document.createElement("a");
     link.href = nativeUrl;
     link.textContent = "Open native challenge resources";
@@ -100,6 +101,7 @@ export function mountChallenge(
   const submit = find("submit");
   const retry = find("retry");
   const login = find("login");
+  const locked = mountResources(find("locked"));
   let active;
   let stage;
   let pendingKey;
@@ -120,6 +122,7 @@ export function mountChallenge(
       status.textContent =
         "";
     renderResources(resources, {}, null);
+    locked.clear();
     input.value = "";
     form.hidden = login.hidden = retry.hidden = true;
     panel.removeAttribute("data-accepted");
@@ -142,6 +145,7 @@ export function mountChallenge(
       heading.textContent = "Stage file unavailable";
       points.textContent = description.textContent = "";
       renderResources(resources, {}, null);
+      locked.clear();
     }
   }
 
@@ -179,6 +183,7 @@ export function mountChallenge(
         ? panel.dataset.nativeUrl + "#stage-" + data.challenge_id
         : null;
       renderResources(resources, data, nativeUrl);
+      locked.show(data, panel.dataset.nonce);
       form.hidden = solved(stage.state);
       status.textContent = form.hidden ? outcomes.already_solved : "";
     } catch (error) {

@@ -21,6 +21,30 @@
         <p data-stage-points></p>
         <p data-stage-description></p>
         <section hidden><h4>Permitted resources</h4><ul data-stage-resources></ul></section>
+        <section class="secure-resources" data-stage-locked aria-labelledby="secure-resources-title" hidden>
+          <h4 id="secure-resources-title">Secure resources</h4>
+          <section class="secure-resource" data-locked-evidence hidden>
+            <h5>Team evidence</h5>
+            <p role="status" data-locked-evidence-status></p>
+            <div class="secure-resource-actions">
+              <button type="button" class="action" data-locked-request hidden>Request evidence</button>
+              <button type="button" class="action primary" data-locked-download hidden>Download evidence</button>
+            </div>
+          </section>
+          <section class="secure-resource" data-locked-target hidden>
+            <h5>Private instance</h5>
+            <p role="status" data-locked-target-status></p>
+            <p data-locked-lease hidden></p>
+            <div class="secure-resource-actions">
+              <button type="button" class="action primary" data-locked-start hidden>Start instance</button>
+              <button type="button" class="action" data-locked-connect hidden>Connect to web instance</button>
+              <button type="button" class="action" data-locked-stop hidden>Stop instance</button>
+            </div>
+            <div data-locked-instructions hidden></div>
+          </section>
+          <p role="status" data-locked-feedback></p>
+          <button type="button" class="action" data-locked-refresh hidden>Refresh resources</button>
+        </section>
         <form data-stage-form hidden>
           <label for="stage-submission">Flag</label>
           <input id="stage-submission" data-stage-submission type="password" autocomplete="off" spellcheck="false" required />

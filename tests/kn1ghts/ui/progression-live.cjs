@@ -240,7 +240,9 @@ async function main() {
       const response = await json(agent, "/api/v1/challenges");
       assert(response.some(({ id }) => id === second.id));
       assert(!response.some(({ id }) => id === third.id));
-      await agent.getByRole("button", { name: new RegExp(second.name) }).click();
+      await agent
+        .getByRole("button", { name: new RegExp(second.name) })
+        .click();
       await agent.getByRole("heading", { name: second.name }).waitFor();
       await snapshot(agent, "native-" + width + ".png");
       await agent.locator("#challenge-input").fill(second.flag);
@@ -287,7 +289,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+module.exports = { origin, api, snapshot, json, post, setup, enroll };
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
