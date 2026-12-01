@@ -7,7 +7,6 @@ from CTFd.exceptions.challenges import (
     ChallengeCreateException,
     ChallengeUpdateException,
 )
-from CTFd.models import db
 from CTFd.plugins.challenges import BaseChallenge, ChallengeResponse
 from CTFd.utils.user import is_admin
 

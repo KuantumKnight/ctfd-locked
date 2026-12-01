@@ -58,6 +58,8 @@ def session_error(error):
         error.response is not None and error.response.status_code == 302
     ):
         return failure(401, "auth_required", "Sign in to continue.")
+    if error.code == 404:
+        return failure(404, "not_found", "Resource not found.")
     if error.code == 403:
         return failure(403, "forbidden", "This request is forbidden.")
     return error

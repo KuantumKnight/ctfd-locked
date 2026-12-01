@@ -1,6 +1,7 @@
 import datetime
 from collections import namedtuple
 
+from flask import current_app
 from sqlalchemy import func as sa_func
 from sqlalchemy.sql import and_, false, true
 
@@ -125,7 +126,9 @@ def get_submissions_for_user_id_for_challenge_id(user_id, challenge_id):
     return response
 
 
-@cache.memoize(timeout=60)
+@cache.memoize(
+    timeout=60, unless=lambda: bool(current_app.config.get("KN1GHTS_EVENT_ENABLED"))
+)
 def get_solve_ids_for_user_id(user_id):
     user = Users.query.filter_by(id=user_id).first()
     solve_ids = (

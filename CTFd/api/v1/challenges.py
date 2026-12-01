@@ -4,6 +4,7 @@ from typing import List  # noqa: I001
 
 from flask import abort, current_app, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.sql import and_
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -666,7 +667,21 @@ class ChallengeAttempt(Resource):
     def post(self, stage_ref=None):
         from CTFd.plugins.kn1ghts.progression import finish_attempt
 
-        return finish_attempt(self._attempt(stage_ref))
+        try:
+            return finish_attempt(self._attempt(stage_ref))
+        except OperationalError as error:
+            if not current_app.config.get("KN1GHTS_EVENT_ENABLED") or error.orig.args[
+                0
+            ] not in (1205, 1213):
+                raise
+            from CTFd.plugins.kn1ghts.api import failure
+
+            db.session.rollback()
+            response, status = failure(
+                503, "attempt_retry", "Refresh progression and retry the same command."
+            )
+            response.headers["Retry-After"] = "1"
+            return response, status
 
     def _attempt(self, stage_ref):
         if authed() is False:

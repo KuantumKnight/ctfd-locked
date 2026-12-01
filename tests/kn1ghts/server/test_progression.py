@@ -110,9 +110,8 @@ def test_authoritative_projection_and_replay(progression):
 
 def test_mariadb_concurrent_native_and_immersive_score_once(progression):
     app, ids, clients = progression
-    if db_url := app.config["SQLALCHEMY_DATABASE_URI"]:
-        if db_url.startswith("sqlite"):
-            pytest.skip("Requires MariaDB locking")
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        pytest.skip("Requires MariaDB locking")
     barrier = Barrier(2)
 
     def attempt(index):
@@ -139,3 +138,170 @@ def test_mariadb_concurrent_native_and_immersive_score_once(progression):
         assert Solves.query.count() == 1
         assert Teams.query.filter_by(name="Alpha").one().score == 10
         assert AttemptCommand.query.count() == 2
+
+
+def test_direct_native_routes_hide_future_resources(progression):
+    from CTFd.models import ChallengeFiles, Hints, Ratings, Solutions
+
+    app, ids, clients = progression
+    one = clients["one"]
+    with app.app_context():
+        hint = Hints(challenge_id=ids[1], content="Synthetic future hint.")
+        solution = Solutions(
+            challenge_id=ids[1], content="Synthetic future solution.", state="visible"
+        )
+        file = ChallengeFiles(challenge_id=ids[1], location="private/synthetic.txt")
+        db.session.add_all([hint, solution, file])
+        db.session.commit()
+        hint_id, solution_id = hint.id, solution.id
+    assert one.get(f"/api/v1/hints/{hint_id}").status_code == 404
+    assert one.get(f"/api/v1/solutions/{solution_id}").status_code == 404
+    assert one.get("/files/private/synthetic.txt").status_code == 404
+    for suffix in ("files", "hints", "solution", "solves"):
+        assert one.get(f"/api/v1/challenges/{ids[1]}/{suffix}").status_code == 404
+    assert (
+        one.put(f"/api/v1/challenges/{ids[1]}/ratings", json={"value": 1}).status_code
+        == 404
+    )
+    assert (
+        one.post(
+            "/api/v1/unlocks", json={"type": "hints", "target": hint_id}
+        ).status_code
+        == 404
+    )
+    assert (
+        one.post(f"/api/v1/locked/challenges/{ids[1]}/artifact", json={}).status_code
+        == 404
+    )
+    assert (
+        one.post(f"/api/v1/locked/challenges/{ids[1]}/instance", json={}).status_code
+        == 404
+    )
+    with app.app_context():
+        assert Ratings.query.count() == 0
+    assert submit(one, ids[0], "first").status_code == 200
+    assert (
+        one.put(f"/api/v1/challenges/{ids[0]}/ratings", json={"value": 1}).status_code
+        == 200
+    )
+
+
+def test_interrupted_transaction_rolls_back_solve_and_key(progression, monkeypatch):
+    from CTFd.plugins.kn1ghts import progression as implementation
+
+    app, ids, clients = progression
+    one = clients["one"]
+
+    def interrupt(result):
+        assert result["data"]["status"] == "correct"
+        raise RuntimeError("Synthetic interruption before commit.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(implementation, "finish_attempt", interrupt)
+        with pytest.raises(RuntimeError, match="Synthetic interruption"):
+            submit(one, ids[0], "retry")
+    with app.app_context():
+        assert AttemptCommand.query.count() == Solves.query.count() == 0
+    assert submit(one, ids[0], "retry").json["data"]["status"] == "correct"
+    assert submit(one, ids[0], "retry").json["data"]["status"] == "correct"
+
+
+def test_locked_personalized_attempt_and_temporary_restriction(progression):
+    from datetime import timedelta
+
+    from CTFd.plugins.locked import service
+    from CTFd.plugins.locked.models import LockedChallenge
+    from tests.kn1ghts.server.test_missions import challenge_ids
+
+    app, _, clients = progression
+    one, outsider = (clients[name] for name in ("one", "outsider"))
+    with app.app_context():
+        challenge = LockedChallenge(
+            name="Synthetic personalized stage",
+            category="Training",
+            description="Fixture",
+            value=20,
+            type="locked",
+            state="visible",
+            revision=1,
+            manifest={"generator": "forensic-v1"},
+        )
+        db.session.add(challenge)
+        db.session.commit()
+        ref = challenge.id
+        stages = [ref, *challenge_ids()[:4]]
+        alpha = Teams.query.filter_by(name="Alpha").one()
+        beta = Teams.query.filter_by(name="Beta").one()
+        alpha_flag = service.vault().decrypt(
+            service.assignment(alpha, challenge).flag_cipher
+        )
+        beta_flag = service.vault().decrypt(
+            service.assignment(beta, challenge).flag_cipher
+        )
+        service.restriction(beta.id).until = datetime.utcnow() + timedelta(minutes=2)
+        db.session.commit()
+    staff = login_as_user(app, name="admin")
+    wave = mutate(staff, "/staff/missions", draft(stages, "locked-case")).json["data"]
+    assert command(staff, wave, "publish", "locked-publish").status_code == 200
+    restricted = submit(outsider, ref, "restricted", beta_flag)
+    assert restricted.status_code == 423
+    assert restricted.json["data"]["status"] == "restricted"
+    response = submit(one, ref, "personalized", alpha_flag)
+    assert response.status_code == 200
+    assert response.json["data"]["status"] == "correct"
+    assert alpha_flag not in response.get_data(as_text=True)
+    with app.app_context():
+        solve = Solves.query.one()
+        assert solve.provided == "[redacted]"
+        assert AttemptCommand.query.count() == 1
+
+
+def test_timed_rate_limit_uses_native_accounting(progression):
+    from CTFd.utils import set_config
+
+    app, ids, clients = progression
+    with app.app_context():
+        set_config("incorrect_submissions_per_min", 1)
+    one = clients["one"]
+    assert (
+        submit(one, ids[0], "first", "synthetic-wrong").json["data"]["status"]
+        == "incorrect"
+    )
+    limited = submit(one, ids[0], "fast")
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) > 0
+    assert limited.json["data"]["status"] == "ratelimited"
+    with app.app_context():
+        assert Solves.query.count() == 0
+
+
+def test_concurrent_teams_preserve_native_decay(progression):
+    app, ids, clients = progression
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        pytest.skip("Requires MariaDB current reads")
+    with app.app_context():
+        challenge = Challenges.query.get(ids[0])
+        challenge.function = "linear"
+        challenge.initial, challenge.value, challenge.minimum, challenge.decay = (
+            100,
+            100,
+            20,
+            10,
+        )
+        db.session.commit()
+    barrier = Barrier(2)
+
+    def attempt(name):
+        barrier.wait(timeout=10)
+        return submit(clients[name], ids[0], f"decay-{name}")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(attempt, ("one", "outsider")))
+    assert [response.status_code for response in responses] == [200, 200]
+    assert [response.json["data"]["status"] for response in responses] == [
+        "correct",
+        "correct",
+    ]
+    with app.app_context():
+        assert Solves.query.count() == 2
+        assert Challenges.query.get(ids[0]).value == 90

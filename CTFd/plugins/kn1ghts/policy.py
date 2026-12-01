@@ -218,8 +218,6 @@ def require_stage(challenge_id, *, lock=False, user=None, team_id=None):
         )
         if wave is None or wave.status != "published":
             abort(404)
-        if candidate.wave_id != wave.id:
-            abort(404)
         row = row.filter(
             ActiveStage.wave_id == wave.id,
             MissionRevision.published_at == wave.published_at,
@@ -261,7 +259,11 @@ def protect_stage_request(endpoint):
         value = payload.get("challenge_id") if hasattr(payload, "get") else None
         require_stage(optional_id(value), lock=True, user=get_current_user())
     elif endpoint.startswith("api.challenges_") and "challenge_id" in args:
-        require_stage(optional_id(args["challenge_id"]), user=get_current_user())
+        require_stage(
+            optional_id(args["challenge_id"]),
+            lock=request.method not in ("GET", "HEAD", "OPTIONS"),
+            user=get_current_user(),
+        )
     elif "hint_id" in args and endpoint.startswith("api.hints_"):
         scoped_resource(args, "hint_id", Hints)
     elif "solution_id" in args and endpoint.startswith("api.solutions_"):
