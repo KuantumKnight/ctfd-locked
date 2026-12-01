@@ -4,7 +4,13 @@ import pytest
 
 from CTFd.models import Teams, Users, db
 from CTFd.plugins.locked import worker
-from CTFd.plugins.locked.models import Artifact, Assignment, LockedChallenge
+from CTFd.plugins.locked.models import (
+    Artifact,
+    Assignment,
+    Grant,
+    LockedChallenge,
+    utcnow,
+)
 from tests.helpers import login_as_user, register_user
 from tests.kn1ghts.server.test_missions import draft
 from tests.kn1ghts.server.test_onboarding import mutate, publish
@@ -175,6 +181,12 @@ def test_gateway_grant_replay_and_stop_retries(resources, monkeypatch):
     gateway_session = authorize(ticket, exchange=True).json["data"]["token"]
     assert authorize(ticket, exchange=True).status_code == 401
     assert authorize(gateway_session).status_code == 200
+    with app.app_context():
+        Grant.query.filter_by(kind="session").one().expires_at = utcnow()
+        db.session.commit()
+    assert authorize(gateway_session).status_code == 401
+    renewed = post(one, instance + "/ticket").json["data"]["ticket"]
+    gateway_session = authorize(renewed, exchange=True).json["data"]["token"]
     stopping = post(one, instance + "/stop").json["data"]
     assert stopping["status"] == "stopping"
     assert post(one, instance + "/stop").json["data"] == stopping
@@ -271,3 +283,45 @@ def test_resource_session_and_csrf_are_required(resources):
     assert one.get(endpoint).status_code == 401
     with app.app_context():
         assert Artifact.query.count() == 0
+
+
+def test_superseded_revision_denies_old_bytes_and_skips_old_provision(
+    resources, monkeypatch
+):
+    from CTFd.plugins.locked.models import Instance
+
+    app, stages, players, staff, _ = resources
+    one = players["one"]
+    challenge = f"/challenges/{stages[0]}"
+    assert post(one, challenge + "/artifact").status_code == 200
+    instance_id = post(one, challenge + "/instance").json["data"]["id"]
+    with app.app_context():
+        assert worker.process_one(("artifact",))
+    url = one.get(LOCKED + challenge + "/artifact").json["data"]["download"]
+
+    revision = staff.post(
+        LOCKED + "/admin" + challenge + "/revision",
+        json={
+            "confirm": True,
+            "manifest": {"generator": "forensic-v1", "template": "web-example"},
+        },
+    )
+    assert revision.status_code == 200
+    assert one.get(url).status_code == 409
+    assert (
+        one.get(LOCKED + challenge + "/artifact").json["data"]["status"]
+        == "not_requested"
+    )
+    assert post(one, f"/instances/{instance_id}/ticket").status_code == 409
+    calls = []
+
+    def runner(method, path, data):
+        calls.append((method, data["generation"]))
+        return {"status": "stopped"}
+
+    monkeypatch.setattr(worker, "runner_call", runner)
+    with app.app_context():
+        assert worker.process_one(("instance",))
+        assert worker.process_one(("stop",))
+        assert Instance.query.one().status == "stopped"
+    assert calls == [("DELETE", 2)]
