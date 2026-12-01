@@ -267,9 +267,9 @@ def player_missions(slug=None):
     from CTFd.plugins.kn1ghts.models import Mission
     from CTFd.plugins.kn1ghts.policy import participant_denial
     from CTFd.plugins.kn1ghts.projections import (
-        first_by_mission,
         mission_projection,
         mission_rows,
+        stages_by_mission,
     )
 
     denied = participant_denial(get_current_user())
@@ -277,7 +277,7 @@ def player_missions(slug=None):
         if slug is None:
             return failure(*denied)
         return failure(404, "not_found", "Mission not found.")
-    first = first_by_mission()
+    first = stages_by_mission()
     query = mission_rows()
     if slug is not None:
         row = query.filter(Mission.slug == slug).first()
@@ -287,7 +287,7 @@ def player_missions(slug=None):
             if projection is not None:
                 if (
                     projection["state"] == "released"
-                    and first[mission.id][1] == revision.id
+                    and first[mission.id][0] == revision.id
                 ):
                     projection.update(
                         revision=revision.revision_no,
@@ -300,13 +300,7 @@ def player_missions(slug=None):
                             }
                             for index, section in enumerate(revision.sections, 1)
                         ],
-                        stages=[
-                            {
-                                "ordinal": 1,
-                                "state": "available",
-                                "challenge_ref": first[mission.id][0],
-                            }
-                        ],
+                        stages=first[mission.id][1],
                     )
                 elif projection["state"] == "released":
                     return failure(404, "not_found", "Mission not found.")
@@ -338,9 +332,9 @@ def player_missions(slug=None):
 def staff_preview():
     from CTFd.plugins.kn1ghts.models import Mission, MissionRevision, Wave
     from CTFd.plugins.kn1ghts.projections import (
-        first_by_mission,
         mission_projection,
         mission_rows,
+        stages_by_mission,
     )
 
     if get_current_user().type != "admin":
@@ -359,7 +353,7 @@ def staff_preview():
     )
     if wave_id is None:
         return failure(404, "not_found", "Wave revision not found.")
-    first = first_by_mission(synthetic=True)
+    first = stages_by_mission(synthetic=True)
     items = [
         projection
         for mission, revision, wave in mission_rows()
