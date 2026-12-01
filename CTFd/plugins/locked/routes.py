@@ -1092,15 +1092,22 @@ def retry_job(job_id):
     row = Job.query.filter_by(id=job_id).with_for_update().first_or_404()
     if row.status != "failed":
         abort(409, "Only failed jobs can be retried")
-    row.status, row.error, row.attempts, row.available_at = "pending", None, 0, utcnow()
     if row.kind == "artifact":
-        artifact = Artifact.query.get(row.object_id)
-        if artifact:
-            artifact.status, artifact.error = "queued", None
+        artifact = Artifact.query.filter_by(id=row.object_id).with_for_update().first()
+        if not artifact or artifact.status != "failed":
+            abort(409, "Artifact job has been superseded")
+        artifact.status, artifact.error = "queued", None
     elif row.kind == "instance":
-        instance = Instance.query.get(row.object_id)
-        if instance:
-            instance.status, instance.error = "queued", None
+        instance = Instance.query.filter_by(id=row.object_id).with_for_update().first()
+        generation = int(row.dedup_key.rsplit(":", 1)[1])
+        if (
+            not instance
+            or instance.status != "failed"
+            or instance.generation != generation
+        ):
+            abort(409, "Instance job has been superseded")
+        instance.status, instance.error = "queued", None
+    row.status, row.error, row.attempts, row.available_at = "pending", None, 0, utcnow()
     service.event(
         "job.retried", user_id=get_current_user().id, details={"job_id": row.id}
     )

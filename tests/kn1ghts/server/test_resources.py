@@ -288,7 +288,7 @@ def test_resource_session_and_csrf_are_required(resources):
 def test_superseded_revision_denies_old_bytes_and_skips_old_provision(
     resources, monkeypatch
 ):
-    from CTFd.plugins.locked.models import Instance
+    from CTFd.plugins.locked.models import Instance, Job
 
     app, stages, players, staff, _ = resources
     one = players["one"]
@@ -322,6 +322,11 @@ def test_superseded_revision_denies_old_bytes_and_skips_old_provision(
     monkeypatch.setattr(worker, "runner_call", runner)
     with app.app_context():
         assert worker.process_one(("instance",))
+        old_job = Job.query.filter_by(kind="instance").one()
+        old_job.status = "failed"
+        db.session.commit()
+        stale_retry = staff.post(f"{LOCKED}/admin/jobs/{old_job.id}/retry", json={})
+        assert stale_retry.status_code == 409
         assert worker.process_one(("stop",))
         assert Instance.query.one().status == "stopped"
     assert calls == [("DELETE", 2)]
