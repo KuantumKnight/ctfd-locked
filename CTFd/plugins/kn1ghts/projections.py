@@ -1,8 +1,9 @@
-from flask import Blueprint, abort, make_response, render_template
+from flask import Blueprint, abort, make_response, render_template, url_for
 from jinja2 import TemplateNotFound
 
 from CTFd.models import Challenges, db
-from CTFd.plugins.kn1ghts.models import ActiveStage, Stage
+from CTFd.plugins.kn1ghts.missions import DOSSIER_MEDIA_TYPES, dossier_text
+from CTFd.plugins.kn1ghts.models import ActiveStage, DossierAsset, Stage
 from CTFd.plugins.kn1ghts.progression import accepted
 from CTFd.utils.decorators import admins_only
 from CTFd.utils.user import get_current_user
@@ -88,7 +89,7 @@ def mission_rows():
     )
 
 
-def stages_by_mission(*, synthetic=False):
+def stages_by_mission(*, synthetic=False, mission_id=None):
     from CTFd.plugins.kn1ghts.models import Mission, MissionRevision
     from CTFd.plugins.kn1ghts.policy import (
         active_stages,
@@ -101,18 +102,17 @@ def stages_by_mission(*, synthetic=False):
     user = None if synthetic else get_current_user()
     team_id = user.team_id if user else None
     projections = {}
-    rows = (
-        active_stages(team_id)
-        .with_entities(
-            Mission.id,
-            ActiveStage.challenge_id,
-            MissionRevision.id,
-            Challenges.requirements,
-            Stage.ordinal,
-            accepted(Stage.challenge_id, team_id),
-        )
-        .order_by(Stage.ordinal)
-    )
+    rows = active_stages(team_id)
+    if mission_id is not None:
+        rows = rows.filter(Mission.id == mission_id)
+    rows = rows.with_entities(
+        Mission.id,
+        ActiveStage.challenge_id,
+        MissionRevision.id,
+        Challenges.requirements,
+        Stage.ordinal,
+        accepted(Stage.challenge_id, team_id),
+    ).order_by(Stage.ordinal)
     for mission_id, challenge_id, revision_id, requirements, ordinal, solved in rows:
         if not prerequisites_met(requirements, user):
             continue
@@ -125,3 +125,64 @@ def stages_by_mission(*, synthetic=False):
             }
         )
     return projections
+
+
+def visible_sections(revision, stages):
+    if not isinstance(revision.sections, list):
+        return
+    by_ordinal = {stage["ordinal"]: stage["state"] for stage in stages}
+    for index, section in enumerate(revision.sections, 1):
+        if (
+            not isinstance(section, dict)
+            or set(section) not in ({"heading", "body"}, {"heading", "body", "release"})
+            or not all(isinstance(section[key], str) for key in ("heading", "body"))
+        ):
+            continue
+        if "release" in section:
+            release = section["release"]
+            if (
+                not isinstance(release, dict)
+                or set(release) != {"stage", "state"}
+                or type(release["stage"]) is not int
+                or release["state"] not in ("available", "solved")
+            ):
+                continue
+            state = by_ordinal.get(release["stage"])
+            if state != "solved" and (
+                state != "available" or release["state"] != state
+            ):
+                continue
+        yield index, section
+
+
+def dossier_content(revision, stages, *, include_assets):
+    visible = dict(visible_sections(revision, stages))
+    sections = {
+        index: {
+            "id": display_id,
+            "heading": dossier_text(section["heading"]),
+            "body": dossier_text(section["body"]),
+            "asset_ids": [],
+        }
+        for display_id, (index, section) in enumerate(visible.items(), 1)
+    }
+    assets = []
+    if include_assets and visible:
+        for asset in DossierAsset.query.filter(
+            DossierAsset.revision_id == revision.id, DossierAsset.section.in_(visible)
+        ).order_by(DossierAsset.section, DossierAsset.id):
+            if asset.media_type not in DOSSIER_MEDIA_TYPES.get(asset.kind, ()):
+                continue
+            sections[asset.section]["asset_ids"].append(asset.id)
+            assets.append(
+                {
+                    "id": asset.id,
+                    "kind": asset.kind,
+                    "label": dossier_text(asset.label),
+                    "url": url_for("kn1ghts_api.dossier_asset", asset_id=asset.id),
+                }
+            )
+    projection = {"sections": list(sections.values())}
+    if assets:
+        projection["assets"] = assets
+    return projection

@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
+
 from CTFd.models import db
 
 
@@ -67,6 +69,23 @@ class MissionRevision(db.Model):
     sections = db.Column(db.JSON, nullable=False)
     published_at = db.Column(db.DateTime)
     __table_args__ = (db.UniqueConstraint("mission_id", "revision_no"),)
+
+
+class DossierAsset(db.Model):
+    __tablename__ = "kn_dossier_asset"
+
+    id = db.Column(db.String(32), primary_key=True)
+    revision_id = db.Column(
+        db.Integer, db.ForeignKey("kn_mission_revision.id"), nullable=False, index=True
+    )
+    section = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(12), nullable=False)
+    label = db.Column(db.String(160), nullable=False)
+    filename = db.Column(db.String(100), nullable=False)
+    media_type = db.Column(db.String(32), nullable=False)
+    content = db.deferred(
+        db.Column(db.LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), nullable=False)
+    )
 
 
 class Stage(db.Model):

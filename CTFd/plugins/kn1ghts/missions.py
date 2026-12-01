@@ -1,8 +1,25 @@
+import base64
+import binascii
 import re
+from html import unescape
+from uuid import uuid4
+
+import nh3
 
 from CTFd.models import Challenges, Users, db
-from CTFd.plugins.kn1ghts.models import Mission, MissionRevision, Stage, Wave
+from CTFd.plugins.kn1ghts.models import (
+    DossierAsset,
+    Mission,
+    MissionRevision,
+    Stage,
+    Wave,
+)
 from CTFd.plugins.kn1ghts.onboarding import lock_row
+
+DOSSIER_MEDIA_TYPES = {
+    "illustration": {"image/png", "image/jpeg", "image/webp"},
+    "attachment": {"application/octet-stream"},
+}
 
 
 class MissionConflict(ValueError):
@@ -13,6 +30,64 @@ def text(value, limit):
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise ValueError("Invalid mission text.")
     return value.strip()
+
+
+def dossier_text(value):
+    cleaned = nh3.clean(value, tags=set(), clean_content_tags={"script", "style"})
+    return unescape(cleaned).translate({ord("<"): None, ord(">"): None}).strip()
+
+
+def dossier_asset(entry, section):
+    if not isinstance(entry, dict) or set(entry) != {
+        "kind",
+        "label",
+        "filename",
+        "media_type",
+        "content_base64",
+    }:
+        raise ValueError("Invalid dossier asset.")
+    filename = entry["filename"]
+    encoded = entry["content_base64"]
+    if (
+        not isinstance(filename, str)
+        or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}", filename)
+        or not isinstance(encoded, str)
+        or len(encoded) > 700_000
+    ):
+        raise ValueError("Invalid dossier asset name or size.")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("Dossier assets must contain base64 file bytes.")
+    if not 0 < len(content) <= 512 * 1024:
+        raise ValueError("Dossier assets must be at most 512 KiB.")
+    kind, media_type = entry["kind"], entry["media_type"]
+    if (
+        not isinstance(kind, str)
+        or not isinstance(media_type, str)
+        or media_type not in DOSSIER_MEDIA_TYPES.get(kind, ())
+    ):
+        raise ValueError("Invalid dossier asset type.")
+    if kind == "illustration":
+        if not (
+            (media_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (media_type == "image/jpeg" and content.startswith(b"\xff\xd8\xff"))
+            or (
+                media_type == "image/webp"
+                and content[:4] == b"RIFF"
+                and content[8:12] == b"WEBP"
+            )
+        ):
+            raise ValueError("Illustrations must be PNG, JPEG or WebP.")
+    return DossierAsset(
+        id=uuid4().hex,
+        section=section,
+        kind=kind,
+        label=text(dossier_text(text(entry["label"], 160)), 160),
+        filename=filename,
+        media_type=media_type,
+        content=content,
+    )
 
 
 def validated_revision(data):
@@ -49,17 +124,35 @@ def validated_revision(data):
     sections = data.get("sections", [])
     if not isinstance(sections, list) or len(sections) > 30:
         raise ValueError("Invalid dossier sections.")
-    cleaned = []
-    for section in sections:
-        if not isinstance(section, dict) or set(section) != {"heading", "body"}:
-            raise ValueError("Sections require a heading and plain-text body.")
-        cleaned.append(
-            {
-                "heading": text(section["heading"], 160),
-                "body": text(section["body"], 8000),
-            }
-        )
-    return text(data.get("title"), 160), teaser, cleaned, challenge_ids
+    cleaned, assets = [], []
+    for index, section in enumerate(sections, 1):
+        if (
+            not isinstance(section, dict)
+            or not {"heading", "body"} <= section.keys()
+            or section.keys() - {"heading", "body", "release", "assets"}
+        ):
+            raise ValueError("Invalid dossier section fields.")
+        payload = {
+            field: text(dossier_text(text(section[field], limit)), limit)
+            for field, limit in (("heading", 160), ("body", 8000))
+        }
+        if "release" in section:
+            release = section["release"]
+            if (
+                not isinstance(release, dict)
+                or set(release) != {"stage", "state"}
+                or type(release["stage"]) is not int
+                or not 1 <= release["stage"] <= len(challenge_ids)
+                or release["state"] not in ("available", "solved")
+            ):
+                raise ValueError("Invalid dossier section release predicate.")
+            payload["release"] = release
+        entries = section.get("assets", [])
+        if not isinstance(entries, list) or len(assets) + len(entries) > 6:
+            raise ValueError("A dossier can contain up to six assets.")
+        assets.extend(dossier_asset(entry, index) for entry in entries)
+        cleaned.append(payload)
+    return text(data.get("title"), 160), teaser, cleaned, challenge_ids, assets
 
 
 def latest_revision(mission_id):
@@ -111,7 +204,7 @@ def save_draft(data, actor_id, mission_id=None):
         )
     ):
         raise MissionConflict()
-    title, teaser, sections, challenge_ids = validated_revision(data)
+    title, teaser, sections, challenge_ids, assets = validated_revision(data)
     if mission is None:
         mission = Mission(
             slug=slug,
@@ -137,5 +230,8 @@ def save_draft(data, actor_id, mission_id=None):
         Stage(revision_id=revision.id, ordinal=ordinal, challenge_id=challenge_id)
         for ordinal, challenge_id in enumerate(challenge_ids, 1)
     )
+    for asset in assets:
+        asset.revision_id = revision.id
+    db.session.add_all(assets)
     wave.version += 1
     return mission, revision, wave
