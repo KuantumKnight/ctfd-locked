@@ -218,14 +218,28 @@ def main():
     assert player.get(BASE + "/api/v1" + path, timeout=20).status_code == 404
     state = command("publish", wave["version"])
     artifact_path = f"/locked/challenges/{ids[0]}/artifact"
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        statuses = list(
-            pool.map(
-                lambda user: api(user, BASE, artifact_path, "POST", {}),
-                [player, mate, second],
+    compose = [
+        "docker",
+        "compose",
+        "--env-file",
+        ".env.locked",
+        "-f",
+        "compose.locked.yml",
+        "--profile",
+        "runner",
+    ]
+    subprocess.run(compose + ["stop", "worker"], check=True)
+    try:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            statuses = list(
+                pool.map(
+                    lambda user: api(user, BASE, artifact_path, "POST", {}),
+                    [player, mate, second],
+                )
             )
-        )
-    assert all(row["status"] in ("queued", "generating", "ready") for row in statuses)
+        assert all(row["status"] == "queued" for row in statuses)
+    finally:
+        subprocess.run(compose + ["start", "worker"], check=True)
     artifact_urls = [
         BASE
         + wait_for(
@@ -252,6 +266,10 @@ def main():
         )
     print(
         "Docker artifact isolation passed through the HTTPS proxy with two teams and a shared-team session."
+    )
+
+    print(
+        "Docker worker restart passed: queued artifact jobs survived worker downtime."
     )
 
     with ThreadPoolExecutor(max_workers=3) as pool:
