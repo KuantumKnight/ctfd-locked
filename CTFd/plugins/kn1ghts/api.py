@@ -1,10 +1,12 @@
+import re
 from datetime import datetime, timezone
+from io import BytesIO
 from uuid import uuid4
 
-from flask import Blueprint, current_app, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, send_file, session
 from werkzeug.exceptions import HTTPException
 
-from CTFd.models import Users, db
+from CTFd.models import Teams, Users, db
 from CTFd.plugins.kn1ghts.config import START_AT
 from CTFd.plugins.kn1ghts.models import RulesAck
 from CTFd.plugins.kn1ghts.onboarding import (
@@ -270,6 +272,7 @@ def player_missions(slug=None):
     from CTFd.plugins.kn1ghts.policy import participant_denial
     from CTFd.plugins.kn1ghts.progression import progress_revision
     from CTFd.plugins.kn1ghts.projections import (
+        dossier_content,
         mission_projection,
         mission_rows,
         stages_by_mission,
@@ -296,16 +299,12 @@ def player_missions(slug=None):
                     projection.update(
                         revision=revision.revision_no,
                         progress_revision=progress_revision(user.team_id),
-                        sections=[
-                            {
-                                "id": index,
-                                "heading": section["heading"],
-                                "body": section["body"],
-                                "asset_ids": [],
-                            }
-                            for index, section in enumerate(revision.sections, 1)
-                        ],
                         stages=first[mission.id][1],
+                        **dossier_content(
+                            revision,
+                            first[mission.id][1],
+                            include_assets=user.type != "admin",
+                        ),
                     )
                 elif projection["state"] == "released":
                     return failure(404, "not_found", "Mission not found.")
@@ -331,6 +330,69 @@ def player_missions(slug=None):
             "next_cursor": items[49]["slug"] if len(items) > 50 else None,
         },
     )
+
+
+@api.get("/assets/<asset_id>")
+def dossier_asset(asset_id):
+    from CTFd.plugins.kn1ghts.missions import DOSSIER_MEDIA_TYPES
+    from CTFd.plugins.kn1ghts.models import DossierAsset, MissionRevision
+    from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
+    from CTFd.plugins.kn1ghts.projections import (
+        mission_rows,
+        stages_by_mission,
+        visible_sections,
+    )
+
+    user = get_current_user()
+    unavailable = (404, "not_found", "Asset not found.")
+    if (
+        user.type == "admin"
+        or participant_denial(user)
+        or not re.fullmatch(r"[0-9a-f]{32}", asset_id)
+    ):
+        return failure(*unavailable)
+    asset = db.session.get(DossierAsset, asset_id)
+    if asset is None or asset.media_type not in DOSSIER_MEDIA_TYPES.get(asset.kind, ()):
+        return failure(*unavailable)
+    row = mission_rows().filter(MissionRevision.id == asset.revision_id).first()
+    if row is None:
+        return failure(*unavailable)
+    mission, revision, _ = row
+    active = stages_by_mission(mission_id=mission.id).get(mission.id)
+    if active is None or active[0] != revision.id:
+        return failure(*unavailable)
+    require_stage(active[1][0]["challenge_ref"], lock=True, user=user)
+    team = (
+        Teams.query.filter_by(id=user.team_id)
+        .populate_existing()
+        .with_for_update(read=True)
+        .first()
+    )
+    user = (
+        Users.query.filter_by(id=user.id)
+        .populate_existing()
+        .with_for_update(read=True)
+        .first()
+    )
+    if (
+        team is None
+        or participant_denial(user, team, lock=True)
+        or asset.section not in dict(visible_sections(revision, active[1]))
+    ):
+        return failure(*unavailable)
+
+    response = send_file(
+        BytesIO(asset.content),
+        mimetype=asset.media_type,
+        as_attachment=asset.kind != "illustration",
+        download_name=asset.filename,
+        conditional=False,
+        etag=False,
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @api.get("/staff/preview")
