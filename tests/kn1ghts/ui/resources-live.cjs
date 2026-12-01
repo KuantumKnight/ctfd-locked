@@ -1,5 +1,6 @@
 // Use a fresh, disposable loopback stack. With KN1GHTS_ARTIFACTS_ONLY=1,
-// exercise live artifact parity without requiring a private runner.
+// exercise live artifact parity without requiring a private runner. With
+// KN1GHTS_QUEUE_ONLY=1, also check the real platform's pending instance state.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { createHash, randomUUID } = require("node:crypto");
@@ -16,6 +17,11 @@ const {
 } = require("./progression-live.cjs");
 
 const artifactsOnly = process.env.KN1GHTS_ARTIFACTS_ONLY === "1";
+const queuedOnly = process.env.KN1GHTS_QUEUE_ONLY === "1";
+assert(
+  !(artifactsOnly && queuedOnly),
+  "Select only one limited fixture scenario",
+);
 const root = path.resolve(__dirname, "../../..");
 const resource = (id, kind) => "/api/v1/locked/challenges/" + id + "/" + kind;
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -268,7 +274,13 @@ async function main() {
         await agent
           .getByRole("button", { name: "Start instance", exact: true })
           .click();
-        await agent.getByText("Private instance running.").waitFor();
+        await agent
+          .getByText(
+            queuedOnly
+              ? "Instance provisioning queued…"
+              : "Private instance running.",
+          )
+          .waitFor();
         instance = await json(agent, resource(mission.id, "instance"));
         const teammateInstance = await json(
           teammate,
@@ -289,6 +301,14 @@ async function main() {
         const updated = await json(agent, resource(mission.id, "instance"));
         assert.equal(updated.id, instance.id);
         assert.equal(updated.generation, instance.generation);
+      }
+      if (queuedOnly) {
+        await agent
+          .locator("#locked-status")
+          .filter({ hasText: "Private instance: queued" })
+          .waitFor();
+        await snapshot(agent, "native-queued-" + width + ".png");
+      } else if (!artifactsOnly) {
         await connectAndSolve(agent, mission, width);
         await agent
           .getByRole("button", { name: "Stop instance", exact: true })
@@ -319,6 +339,17 @@ async function main() {
       );
       await agent.getByRole("button", { name: "Refresh resources" }).click();
       await agent.getByText("This evidence is no longer available.").waitFor();
+      if (!artifactsOnly) {
+        await agent
+          .getByText("This instance is no longer available.")
+          .waitFor();
+        assert.equal(
+          (
+            await agent.request.get(origin + resource(mission.id, "instance"))
+          ).status(),
+          404,
+        );
+      }
       assert.equal(
         (
           await agent.request.get(new URL(firstRecord.download, origin).href)
@@ -334,9 +365,11 @@ async function main() {
       console.log(
         width +
           " px: live artifact bytes match across modes and teammates, differ across teams, and are denied after withdrawal" +
-          (artifactsOnly
-            ? " (runner not exercised)."
-            : "; instance survived the switch, and native gateway connect, solve and stop passed."),
+          (queuedOnly
+            ? "; the real queued instance survived the mode switch (runner not exercised)."
+            : artifactsOnly
+              ? " (runner not exercised)."
+              : "; instance survived the switch, and native gateway connect, solve and stop passed."),
       );
       await Promise.all([
         staff.close(),
