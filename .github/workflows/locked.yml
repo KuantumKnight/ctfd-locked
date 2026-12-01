@@ -85,7 +85,7 @@ jobs:
           KN1GHTS_ORIGIN: https://localhost:8444
           KN1GHTS_GATEWAY_LOOPBACK: '1'
           NODE_PATH: /tmp/kn-browser/node_modules
-        run: NODE_EXTRA_CA_CERTS="$PWD/deploy/secrets/dev.crt" node tests/kn1ghts/ui/resources-live.cjs
+        run: NODE_EXTRA_CA_CERTS="$PWD/deploy/secrets/dev.crt" node --require ./scripts/kn_browser_fixture.cjs tests/kn1ghts/ui/resources-live.cjs
 
       - name: Collect container status on failure
         if: failure()
