@@ -73,6 +73,7 @@ jobs:
       - name: Enable the disposable event fixture
         run: |
           printf '\nKN1GHTS_ENABLED=true\n' >> .env.locked
+          sed -i 's/WORKER_CLASS: gthread/WORKER_CLASS: gevent/' compose.locked.yml
           sed -i 's/datetime(2026, 12, 27, 3, 30/datetime(2020, 1, 1, 3, 30/' CTFd/plugins/kn1ghts/config.py
       - run: docker compose --env-file .env.locked -f compose.locked.yml --profile runner up --build --wait --wait-timeout 240 -d
       - name: Prepare synthetic browser rehearsal

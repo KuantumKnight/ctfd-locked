@@ -14,6 +14,11 @@ chromium.launch = async (options) => {
       }
       return route.abort();
     });
+    page.on("response", (response) => {
+      const path = new URL(response.url()).pathname;
+      if (path.startsWith("/teams/") || path === "/challenges")
+        console.log("Native rehearsal", response.request().method(), path, response.status());
+    });
     const goto = page.goto.bind(page);
     page.goto = (url, options) =>
       goto(url, { waitUntil: "domcontentloaded", ...options });
