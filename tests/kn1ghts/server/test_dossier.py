@@ -148,3 +148,135 @@ def test_draft_rejects_unsafe_asset_or_predicate(event_app, fields):
     assert response.status_code == 422
     with app.app_context():
         assert DossierAsset.query.count() == 0
+
+
+def test_revision_refresh_exact_allowlist_and_mode_parity(dossier):
+    app, ids, staff, alpha, beta = dossier
+    path = API + "/missions/case-one"
+    first = draft(ids)
+    first["sections"][0]["assets"] = [illustration()]
+    wave = mutate(staff, "/staff/missions", first).json["data"]
+    with app.app_context():
+        stale = DossierAsset.query.one().id
+
+    note = b"private synthetic attachment"
+    revised = draft(ids)
+    revised.update(expected_version=wave["version"])
+    revised["sections"] = [
+        {
+            "heading": "Body-only sentinel",
+            "body": "Released briefing",
+            "assets": [
+                {
+                    "kind": "attachment",
+                    "label": "Field notes",
+                    "filename": "notes.txt",
+                    "media_type": "application/octet-stream",
+                    "content_base64": base64.b64encode(note).decode(),
+                }
+            ],
+        },
+        {
+            "heading": "Second-stage sentinel",
+            "body": "Private follow-up",
+            "release": {"stage": 2, "state": "available"},
+        },
+    ]
+    update = mutate(staff, f"/staff/missions/{wave['id']}", revised, method="PATCH")
+    assert update.status_code == 200
+    wave["version"] = update.json["data"]["version"]
+    assert alpha.get(path).json["data"] == {
+        "state": "sealed",
+        "slug": "case-one",
+        "title": "Training case",
+        "teaser": "A sealed file.",
+    }
+    assert command(staff, wave, "publish", "new-revision").status_code == 200
+    expected = alpha.get(path).json["data"]
+    assert set(expected) == {
+        "slug",
+        "title",
+        "state",
+        "revision",
+        "progress_revision",
+        "sections",
+        "stages",
+        "assets",
+    }
+    assert expected["revision"] == 2 and expected["progress_revision"] == "0"
+    stage = {"ordinal": 1, "state": "available", "challenge_ref": ids[0]}
+    assert expected["stages"] == [stage]
+    asset = expected["assets"][0]
+    assert set(asset) == {"id", "kind", "label", "url"}
+    assert asset["id"] != stale and asset["kind"] == "attachment"
+    assert expected["sections"] == [
+        {
+            "id": 1,
+            "heading": "Body-only sentinel",
+            "body": "Released briefing",
+            "asset_ids": [asset["id"]],
+        }
+    ]
+    for client, mode in ((alpha, "native"), (beta, "immersive")):
+        assert (
+            mutate(client, "/preferences", {"mode": mode}, method="PATCH").status_code
+            == 200
+        )
+        assert client.get(path).json["data"] == expected
+        assert client.get(f"{API}/assets/{stale}?revision=1").status_code == 404
+        assert client.get(f"{API}/stages/{ids[1]}").status_code == 404
+        assert client.get(f"/api/v1/challenges/{ids[1]}").status_code == 404
+        assert client.get(f"/files/{asset['id']}").status_code == 404
+        assert client.get(f"/kn1ghts/static/{asset['id']}").status_code == 404
+        assert client.get(API + "/missions").json["data"] == {
+            "items": [
+                {"slug": "case-one", "title": revised["title"], "state": "released"}
+            ],
+            "next_cursor": None,
+        }
+        shell = client.get("/kn1ghts/#missions/case-one")
+        assert shell.cache_control.no_store
+        for sentinel in ("Body-only sentinel", "Second-stage sentinel", asset["id"]):
+            assert sentinel.encode() not in shell.data
+        response = client.get(asset["url"])
+        assert response.data == note
+        assert response.cache_control.no_store
+        assert (
+            response.headers["Content-Disposition"] == "attachment; filename=notes.txt"
+        )
+    assert app.test_client().get(path).status_code == 401
+
+
+def test_dossier_session_expires_and_feature_flag_disables_delivery(
+    dossier, monkeypatch
+):
+    from datetime import timedelta
+
+    from freezegun import freeze_time
+
+    from tests.helpers import create_ctfd, destroy_ctfd
+
+    app, ids, staff, _, _ = dossier
+    wave = publish_dossier(
+        staff, ids, [{**draft(ids)["sections"][0], "assets": [illustration()]}]
+    )
+    assert command(staff, wave, "publish", "session-dossier").status_code == 200
+    path = API + "/missions/case-one"
+    now = datetime.now(timezone.utc)
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=30)
+    with freeze_time(now):
+        client = login_as_user(app, name="alpha")
+        asset = client.get(path).json["data"]["assets"][0]["url"]
+    with freeze_time(now + timedelta(seconds=31)):
+        for url in (asset, path):
+            response = client.get(url)
+            assert response.status_code == 401 and response.cache_control.no_store
+
+    monkeypatch.setenv("KN1GHTS_ENABLED", "false")
+    disabled = create_ctfd(enable_plugins=True)
+    try:
+        assert disabled.test_client().get(asset).status_code == 404
+        assert disabled.test_client().get(path).status_code == 404
+        assert disabled.test_client().get("/login").status_code == 200
+    finally:
+        destroy_ctfd(disabled)
