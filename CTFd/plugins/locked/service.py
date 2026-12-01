@@ -54,7 +54,7 @@ def actor():
 
 
 def resource_allowed(user, team, challenge, live=True, lock=False):
-    require_stage(challenge.id if challenge else None, lock=lock)
+    require_stage(challenge.id if challenge else None, lock=lock, user=user)
     denied = participant_denial(user, team)
     if denied:
         abort(403, denied[2])

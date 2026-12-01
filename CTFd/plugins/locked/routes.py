@@ -505,7 +505,11 @@ def authorize_gateway():
         ).first()
         instance = Instance.query.get(preliminary.instance_id) if preliminary else None
         try:
-            require_stage(instance.challenge_id if instance else None, lock=True)
+            require_stage(
+                instance.challenge_id if instance else None,
+                lock=True,
+                team_id=instance.team_id if instance else None,
+            )
         except HTTPException:
             abort(401)
 

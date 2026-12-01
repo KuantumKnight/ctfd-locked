@@ -13,6 +13,7 @@ from CTFd.plugins.kn1ghts.models import (
     Wave,
 )
 from CTFd.plugins.kn1ghts.onboarding import TEAM_LIMIT, lock_row, rules_accepted
+from CTFd.plugins.kn1ghts.progression import sequentially_eligible
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.dates import ctf_paused, ctftime
 from CTFd.utils.user import get_current_user, is_admin
@@ -137,7 +138,7 @@ def mission_content_open():
     )
 
 
-def active_first_stages():
+def active_stages(team_id=None):
     return (
         db.session.query(ActiveStage)
         .join(Stage, Stage.id == ActiveStage.stage_id)
@@ -151,7 +152,7 @@ def active_first_stages():
             Wave.published_at <= datetime.now(timezone.utc).replace(tzinfo=None),
             db.or_(Wave.due_at.is_(None), Wave.published_at >= Wave.due_at),
             MissionRevision.published_at == Wave.published_at,
-            Stage.ordinal == 1,
+            sequentially_eligible(team_id),
             Stage.challenge_id == ActiveStage.challenge_id,
             Challenges.state == "visible",
         )
@@ -172,7 +173,7 @@ def permitted_challenges():
     user = get_current_user()
     return {
         challenge_id
-        for challenge_id, requirements in active_first_stages().with_entities(
+        for challenge_id, requirements in active_stages(user.team_id).with_entities(
             ActiveStage.challenge_id, Challenges.requirements
         )
         if prerequisites_met(requirements, user)
@@ -194,12 +195,16 @@ def prerequisites_met(requirements, user):
     return set(prerequisites) <= solved
 
 
-def require_stage(challenge_id, *, lock=False, user=None):
+def require_stage(challenge_id, *, lock=False, user=None, team_id=None):
     if not current_app.config.get("KN1GHTS_EVENT_ENABLED"):
         return
     if not mission_content_open() or type(challenge_id) is not int:
         abort(404)
-    row = active_first_stages().filter(ActiveStage.challenge_id == challenge_id)
+    if user is not None:
+        team_id = user.team_id
+    if not team_id:
+        abort(404)
+    row = active_stages(team_id).filter(ActiveStage.challenge_id == challenge_id)
     if lock:
         candidate = row.first()
         if candidate is None:
@@ -213,7 +218,10 @@ def require_stage(challenge_id, *, lock=False, user=None):
         )
         if wave is None or wave.status != "published":
             abort(404)
-        row = row.filter(ActiveStage.wave_id == wave.id).with_for_update(read=True)
+        row = row.filter(
+            ActiveStage.wave_id == wave.id,
+            MissionRevision.published_at == wave.published_at,
+        )
     stage = row.with_entities(ActiveStage.challenge_id, Challenges.requirements).first()
     if stage is None or (
         user is not None and not prerequisites_met(stage.requirements, user)
@@ -251,7 +259,11 @@ def protect_stage_request(endpoint):
         value = payload.get("challenge_id") if hasattr(payload, "get") else None
         require_stage(optional_id(value), lock=True, user=get_current_user())
     elif endpoint.startswith("api.challenges_") and "challenge_id" in args:
-        require_stage(optional_id(args["challenge_id"]), user=get_current_user())
+        require_stage(
+            optional_id(args["challenge_id"]),
+            lock=request.method not in ("GET", "HEAD", "OPTIONS"),
+            user=get_current_user(),
+        )
     elif "hint_id" in args and endpoint.startswith("api.hints_"):
         scoped_resource(args, "hint_id", Hints)
     elif "solution_id" in args and endpoint.startswith("api.solutions_"):

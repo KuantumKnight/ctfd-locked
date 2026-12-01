@@ -4,6 +4,7 @@ from typing import List  # noqa: I001
 
 from flask import abort, current_app, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.sql import and_
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -478,6 +479,8 @@ class Challenge(Resource):
                 hints.append({"id": hint.id, "cost": hint.cost, "title": hint.title})
 
         response = chal_class.read(challenge=chal)
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED") and not is_admin():
+            response["next_id"] = None
 
         # Get list of solve_ids for current user
         if authed():
@@ -661,7 +664,26 @@ class ChallengeAttempt(Resource):
     @check_challenge_visibility
     @during_ctf_time_only
     @require_verified_emails
-    def post(self):
+    def post(self, stage_ref=None):
+        from CTFd.plugins.kn1ghts.progression import finish_attempt
+
+        try:
+            return finish_attempt(self._attempt(stage_ref))
+        except OperationalError as error:
+            if not current_app.config.get("KN1GHTS_EVENT_ENABLED") or error.orig.args[
+                0
+            ] not in (1205, 1213):
+                raise
+            from CTFd.plugins.kn1ghts.api import failure
+
+            db.session.rollback()
+            response, status = failure(
+                503, "attempt_retry", "Refresh progression and retry the same command."
+            )
+            response.headers["Retry-After"] = "1"
+            return response, status
+
+    def _attempt(self, stage_ref):
         if authed() is False:
             return {"success": True, "data": {"status": "authentication_required"}}, 403
 
@@ -670,7 +692,27 @@ class ChallengeAttempt(Resource):
         else:
             request_data = request.get_json()
 
-        challenge_id = request_data.get("challenge_id")
+        challenge_id = (
+            stage_ref if stage_ref is not None else request_data.get("challenge_id")
+        )
+        event_enabled = current_app.config.get("KN1GHTS_EVENT_ENABLED")
+        command_key = request_data.get("command_key")
+        if event_enabled:
+            from CTFd.plugins.kn1ghts.api import failure
+            from CTFd.plugins.kn1ghts.progression import valid_command_key
+
+            submission = request_data.get("submission")
+            if (
+                not isinstance(submission, str)
+                or len(submission) > 4096
+                or (
+                    (command_key is not None or stage_ref is not None)
+                    and not valid_command_key(command_key)
+                )
+            ):
+                return failure(
+                    422, "invalid_input", "Supply a valid submission and command key."
+                )
 
         if current_user.is_admin():
             preview = request.args.get("preview", False)
@@ -746,6 +788,13 @@ class ChallengeAttempt(Resource):
             restricted = prepare_submission(user, team)
             if restricted:
                 return restricted
+
+        if event_enabled:
+            from CTFd.plugins.kn1ghts.progression import prepare_attempt
+
+            previous = prepare_attempt(team.id, user.id, challenge.id, command_key)
+            if previous is not None:
+                return previous
 
         chal_class = get_chal_class(challenge.type)
 
@@ -851,6 +900,9 @@ class ChallengeAttempt(Resource):
                             },
                         },
                         response_code,
+                        {"Retry-After": str(max(1, time_delay))}
+                        if response_code == 429
+                        else {},
                     )
 
             if kpm >= kpm_limit or recent_attempt_count_check >= kpm_limit:
@@ -878,6 +930,7 @@ class ChallengeAttempt(Resource):
                         },
                     },
                     429,
+                    {"Retry-After": str(max(1, time_delay))},
                 )
 
             # Attempt already reserved above; set the expiration as we will process it
@@ -928,8 +981,9 @@ class ChallengeAttempt(Resource):
                                 },
                             }
 
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",
@@ -949,8 +1003,9 @@ class ChallengeAttempt(Resource):
                         chal_class.partial(
                             user=user, team=team, challenge=challenge, request=request
                         )
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",
@@ -970,8 +1025,9 @@ class ChallengeAttempt(Resource):
                         chal_class.fail(
                             user=user, team=team, challenge=challenge, request=request
                         )
-                        clear_standings()
-                        clear_challenges()
+                        if not event_enabled:
+                            clear_standings()
+                            clear_challenges()
 
                     log(
                         "submissions",

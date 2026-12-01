@@ -125,7 +125,7 @@ def provision(instance_id):
         from CTFd.plugins.kn1ghts.policy import require_stage
 
         try:
-            require_stage(challenge.id, lock=True)
+            require_stage(challenge.id, lock=True, team_id=row.team_id)
         except NotFound:
             return
         row = (
