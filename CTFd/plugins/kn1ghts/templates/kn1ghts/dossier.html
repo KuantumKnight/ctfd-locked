@@ -1,0 +1,20 @@
+<section class="case-desk" data-room-view="missions" data-case-desk hidden>
+  <header class="case-header">
+    <div><p class="eyebrow">Confidential case files</p><h1 tabindex="-1">Dossier desk</h1></div>
+    <a class="action" href="#room">Back to room</a>
+  </header>
+  <p class="case-status" role="status" data-case-status></p>
+  <div class="case-actions">
+    <button type="button" class="action" data-refresh-cases>Refresh files</button>
+    <a class="action" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', _anchor='missions')) }}" data-case-sign-in hidden>Sign in</a>
+    <a class="action" href="{{ url_for('teams.private') }}" data-case-team hidden>Manage team</a>
+  </div>
+  <div class="case-layout" data-case-layout aria-busy="false">
+    <nav aria-label="Case files"><ul class="case-folders" data-case-folders></ul></nav>
+    <article class="case-paper" data-case-paper hidden>
+      <a href="#missions" class="case-index">Back to files</a>
+      <h2 tabindex="-1" data-case-title></h2>
+      <div data-case-content></div>
+    </article>
+  </div>
+</section>
