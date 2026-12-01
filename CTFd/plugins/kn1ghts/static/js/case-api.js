@@ -19,6 +19,8 @@ export async function caseRequest(path, { signal, body, nonce } = {}) {
       status: response.status,
       code: payload?.error?.code,
       detail: payload?.error?.message,
+      outcome: payload?.data?.status,
+      until: payload?.data?.until,
       retryAfter: response.headers.get("Retry-After"),
     });
   }

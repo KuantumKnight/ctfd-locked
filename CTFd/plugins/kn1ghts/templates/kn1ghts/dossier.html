@@ -15,6 +15,21 @@
       <a href="#missions" class="case-index">Back to files</a>
       <h2 tabindex="-1" data-case-title></h2>
       <div data-case-content></div>
+      <section class="challenge-panel" data-challenge-panel data-nonce="{{ Session.nonce }}" data-native-url="{{ url_for('challenges.listing') }}" aria-labelledby="stage-title" hidden>
+        <div class="challenge-actions"><button type="button" class="action" data-stage-close>Close stage file</button></div>
+        <h3 id="stage-title" tabindex="-1" data-stage-title></h3>
+        <p data-stage-points></p>
+        <p data-stage-description></p>
+        <section hidden><h4>Permitted resources</h4><ul data-stage-resources></ul></section>
+        <form data-stage-form hidden>
+          <label for="stage-submission">Flag</label>
+          <input id="stage-submission" data-stage-submission type="password" autocomplete="off" spellcheck="false" required />
+          <button type="submit" class="action primary" data-stage-submit>Submit flag</button>
+        </form>
+        <p role="status" data-stage-status></p>
+        <button type="button" class="action" data-stage-retry hidden>Retry</button>
+        <a class="action" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', _anchor='missions')) }}" data-stage-login hidden>Sign in again</a>
+      </section>
     </article>
   </div>
 </section>

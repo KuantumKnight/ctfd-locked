@@ -1,4 +1,5 @@
 import { caseRequest } from "./case-api.js";
+import { mountChallenge, stageReference } from "./challenge.js";
 
 const releaseStates = new Set(["released", "published"]);
 const sealedStates = new Set(["sealed", "scheduled"]);
@@ -41,7 +42,7 @@ function element(tag, text, className) {
   return node;
 }
 
-function dossierContent(data) {
+function dossierContent(data, openStage) {
   if (!Array.isArray(data.sections) || !Array.isArray(data.stages)) {
     throw new Error("Invalid dossier");
   }
@@ -67,7 +68,17 @@ function dossierContent(data) {
   for (const stage of data.stages) {
     const text = labels.get(stage.state);
     if (text && Number.isSafeInteger(stage.ordinal) && stage.ordinal > 0) {
-      list.append(element("li", "Stage " + stage.ordinal + " · " + text));
+      const label = "Stage " + stage.ordinal + " · " + text;
+      const item = element("li");
+      const ref = stageReference(stage);
+      if (ref) {
+        const trigger = element("button", label, "case-stage-button");
+        trigger.type = "button";
+        trigger.dataset.stageRef = ref;
+        trigger.addEventListener("click", () => void openStage(stage));
+        item.append(trigger);
+      } else item.textContent = label;
+      list.append(item);
     } else {
       locked = true;
     }
@@ -95,8 +106,36 @@ export function mountDossier(root) {
   const team = select("case-team");
   let active;
   let activeSlug = null;
+  const challenge = mountChallenge(select("challenge-panel"), {
+    async refreshProgress() {
+      if (!activeSlug || !active) throw new Error("No active case");
+      const request = active;
+      const projected = await caseRequest(
+        "missions/" + encodeURIComponent(activeSlug),
+        {
+          signal: request.signal,
+        },
+      );
+      if (request.signal.aborted || active !== request)
+        throw new Error("Case changed");
+      if (!releaseStates.has(projected.state)) {
+        void load();
+        throw new Error("Case unavailable");
+      }
+      content.replaceChildren(dossierContent(projected, challenge.show));
+      return projected;
+    },
+    restoreStage(ref) {
+      const trigger = [...content.querySelectorAll("[data-stage-ref]")].find(
+        (button) => button.dataset.stageRef === ref,
+      );
+      (trigger || title).focus();
+    },
+    invalidateCase: () => void load(),
+  });
 
   function retire() {
+    challenge.clear();
     active?.abort();
     active = undefined;
     title.textContent = "";
@@ -149,10 +188,16 @@ export function mountDossier(root) {
       }
       let detail;
       if (mission.label === "Released") {
-        detail = dossierContent(
-          await caseRequest("missions/" + encodeURIComponent(slug), options),
+        const projected = await caseRequest(
+          "missions/" + encodeURIComponent(slug),
+          options,
         );
         if (active !== request) return;
+        if (projected.state && !releaseStates.has(projected.state)) {
+          status.textContent = "This case file is unavailable.";
+          return;
+        }
+        detail = dossierContent(projected, challenge.show);
       } else {
         detail = element(
           "p",
