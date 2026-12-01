@@ -194,7 +194,10 @@ export function mountOnboarding(
       }
     }
     if (viewer.rules_required) await showRules();
-    else if (enterWhenCleared || viewer.mode === "native")
+    else if (
+      enterWhenCleared ||
+      (viewer.mode === "native" && location.hash !== "#mode")
+    )
       enter(enterWhenCleared);
     else dialog.close();
   }
@@ -314,7 +317,15 @@ export function mountOnboarding(
     button.addEventListener("click", () =>
       run(async () => {
         await adapter.mode("native");
-        await start();
+        await start({ enterWhenCleared: true });
+      }),
+    );
+  }
+  for (const button of document.querySelectorAll("[data-switch-immersive]")) {
+    button.addEventListener("click", () =>
+      run(async () => {
+        await adapter.mode("immersive");
+        await start({ enterWhenCleared: true });
       }),
     );
   }

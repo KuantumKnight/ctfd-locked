@@ -37,6 +37,7 @@
   <p>Open the standard CTFd challenge list.</p>
   {% if authed() and kn1ghts_onboarding|default(false) %}
   <button class="action primary" type="button" data-switch-native>Use native CTFd</button>
+  <button class="action" type="button" data-switch-immersive>Use detective room</button>
   <button class="action" type="button" data-rules-open>Read event rules</button>
   {% else %}
   <a class="action primary" href="{{ url_for('challenges.listing') }}">Open native CTFd</a>
