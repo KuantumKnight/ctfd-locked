@@ -468,7 +468,7 @@ def files(path):
             if file_id != f.id:
                 abort(403)
 
-    elif f.type == "solution":
+    elif f.type == "solution" and not app.config.get("KN1GHTS_EVENT_ENABLED"):
         s = Solutions.query.filter_by(id=f.solution_id).first_or_404()
         if s.state != "visible" or s.challenge.state != "visible":
             # Admins can see solution files for preview purposes

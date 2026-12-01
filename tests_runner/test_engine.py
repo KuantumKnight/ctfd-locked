@@ -199,3 +199,10 @@ def test_interrupted_start_retries_without_resurrecting_stopped_generations(engi
     assert engine.reconcile()["instances"] == []
     with pytest.raises(ValueError):
         engine.provision(1, spec())
+
+
+def test_gateway_denials_are_private():
+    client = TestClient(app)
+    response = client.get("/evidence", headers={"Host": "i1.challenges.localhost"})
+    assert response.status_code == 401
+    assert response.headers["Cache-Control"] == "no-store"

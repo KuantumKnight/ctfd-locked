@@ -1,5 +1,6 @@
 events { worker_connections 2048; }
 http {
+  proxy_cache off;
   map $http_upgrade $connection_upgrade { default upgrade; '' close; }
   server {
     listen 443 ssl;

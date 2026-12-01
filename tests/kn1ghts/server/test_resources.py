@@ -182,7 +182,8 @@ def test_gateway_grant_replay_and_stop_retries(resources, monkeypatch):
     assert post(one, instance + "/ticket").status_code == 409
 
 
-def test_concurrent_team_resources_deduplicate_on_mariadb(resources):
+@pytest.mark.parametrize("kind", ["artifact", "instance"])
+def test_concurrent_team_resources_deduplicate_on_mariadb(resources, kind):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
@@ -191,18 +192,82 @@ def test_concurrent_team_resources_deduplicate_on_mariadb(resources):
     app, stages, players, _, _ = resources
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
         pytest.skip("MariaDB is required to verify concurrent resource claims")
-    for kind in ("artifact", "instance"):
-        barrier = Barrier(3)
+    barrier = Barrier(3)
 
-        def request_resource(client):
-            barrier.wait(timeout=5)
-            return post(client, f"/challenges/{stages[0]}/{kind}")
+    def request_resource(client):
+        barrier.wait(timeout=5)
+        return post(client, f"/challenges/{stages[0]}/{kind}")
 
-        with ThreadPoolExecutor(3) as pool:
-            responses = list(pool.map(request_resource, players.values()))
-        assert [result.status_code for result in responses] == [200] * 3
+    with ThreadPoolExecutor(3) as pool:
+        responses = list(pool.map(request_resource, players.values()))
+    assert [result.status_code for result in responses] == [200] * 3
     with app.app_context():
         assert Assignment.query.count() == 2
-        assert Artifact.query.count() == Instance.query.count() == 2
-        assert Job.query.filter_by(kind="instance").count() == 2
-        assert Job.query.filter_by(kind="artifact").count() == 2
+        assert (Artifact if kind == "artifact" else Instance).query.count() == 2
+        assert Job.query.filter_by(kind=kind).count() == 2
+
+
+def test_native_file_storage_denies_unsigned_reuse_and_s3(resources, tmp_path):
+    from CTFd.models import ChallengeFiles, SolutionFiles, Solutions, SolutionUnlocks
+
+    app, stages, players, staff, wave = resources
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    app.config.update(UPLOAD_PROVIDER="filesystem", UPLOAD_FOLDER=str(uploads))
+    for name in ("training.txt", "solution.txt"):
+        (uploads / name).write_bytes(b"Synthetic fixture")
+    with app.app_context():
+        solution = Solutions(challenge_id=stages[0], state="visible", content="Fixture")
+        db.session.add(solution)
+        db.session.flush()
+        db.session.add_all(
+            [
+                ChallengeFiles(challenge_id=stages[0], location="training.txt"),
+                SolutionFiles(solution_id=solution.id, location="solution.txt"),
+            ]
+        )
+        db.session.commit()
+        solution_id = solution.id
+    one, other = players["one"], players["other"]
+    path = "/files/training.txt"
+    training = one.get(path)
+    assert training.data == b"Synthetic fixture" and training.cache_control.no_store
+    anonymous = app.test_client().get(
+        path, headers={"If-None-Match": training.headers["ETag"]}
+    )
+    assert anonymous.status_code == 404 and anonymous.cache_control.no_store
+    solution_url = "/files/solution.txt"
+    assert one.get(solution_url).status_code == 404
+    with app.app_context():
+        owner = Users.query.filter_by(name="one").one()
+        db.session.add(
+            SolutionUnlocks(team_id=owner.team_id, user_id=owner.id, target=solution_id)
+        )
+        db.session.commit()
+    assert one.get(solution_url).data == b"Synthetic fixture"
+    assert other.get(solution_url).status_code == 404
+    app.config["UPLOAD_PROVIDER"] = "s3"
+    blocked = one.get(path)
+    assert blocked.status_code == 404 and "Location" not in blocked.headers
+    app.config["UPLOAD_PROVIDER"] = "filesystem"
+    assert command(staff, wave, "withdraw", "withdraw-native").status_code == 200
+    stale = one.get(path, headers={"If-None-Match": training.headers["ETag"]})
+    assert stale.status_code == 404 and stale.cache_control.no_store
+
+
+def test_resource_session_and_csrf_are_required(resources):
+    app, stages, players, _, _ = resources
+    one = players["one"]
+    endpoint = f"{LOCKED}/challenges/{stages[0]}/artifact"
+    assert one.post(endpoint, data={"action": "request"}).status_code == 403
+    assert (
+        one.post(
+            endpoint, data={"action": "request"}, headers={"Authorization": "unused"}
+        ).status_code
+        == 401
+    )
+    assert one.get(endpoint).status_code == 200
+    one.get("/logout")
+    assert one.get(endpoint).status_code == 401
+    with app.app_context():
+        assert Artifact.query.count() == 0
