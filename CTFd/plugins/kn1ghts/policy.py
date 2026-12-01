@@ -1,10 +1,21 @@
-from flask import abort, current_app, g, redirect, request, url_for
+from datetime import datetime, timezone
 
-from CTFd.models import Teams, Users, db
+from flask import abort, current_app, g, has_request_context, redirect, request, url_for
+
+from CTFd.models import Challenges, Hints, Solutions, Solves, Teams, Users, db
 from CTFd.plugins.kn1ghts.api import failure
-from CTFd.plugins.kn1ghts.onboarding import TEAM_LIMIT, rules_accepted
+from CTFd.plugins.kn1ghts.config import START_AT
+from CTFd.plugins.kn1ghts.models import (
+    ActiveStage,
+    Mission,
+    MissionRevision,
+    Stage,
+    Wave,
+)
+from CTFd.plugins.kn1ghts.onboarding import TEAM_LIMIT, lock_row, rules_accepted
 from CTFd.utils.config import is_teams_mode
-from CTFd.utils.user import get_current_user
+from CTFd.utils.dates import ctf_paused, ctftime
+from CTFd.utils.user import get_current_user, is_admin
 
 PROTECTED_PREFIXES = (
     "api.challenges_",
@@ -80,6 +91,8 @@ def protect_participant_routes():
         return failure(403, "staff_preview_required", "Use challenge preview as staff.")
     result = participant_denial(user)
     if result is None:
+        if user.type != "admin":
+            protect_stage_request(endpoint)
         return None
     if endpoint != "challenges.listing":
         return failure(*result)
@@ -91,14 +104,172 @@ def protect_participant_routes():
     return redirect(url_for("teams.private"))
 
 
-def protect_download():
+def protect_download(file):
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
         g.kn1ghts_private_response = True
-        if participant_denial(get_current_user()):
+        user = get_current_user()
+        if participant_denial(user):
             abort(404)
+        if user.type != "admin":
+            if current_app.config.get("UPLOAD_PROVIDER") == "s3":
+                abort(404)
+            if file.type == "challenge":
+                require_stage(file.challenge_id, user=user)
+            else:
+                solution = db.session.get(Solutions, file.solution_id)
+                require_stage(solution.challenge_id if solution else None, user=user)
 
 
 def protect_response(response):
     if getattr(g, "kn1ghts_private_response", False):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def mission_content_open():
+    now = datetime.now(timezone.utc)
+    end = current_app.config["KN1GHTS_EVENT_END"]
+    return (
+        (now >= START_AT or current_app.config.get("KN1GHTS_LOCAL_PREVIEW") is True)
+        and (end is None or now < end)
+        and ctftime()
+        and not ctf_paused()
+    )
+
+
+def active_first_stages():
+    return (
+        db.session.query(ActiveStage)
+        .join(Stage, Stage.id == ActiveStage.stage_id)
+        .join(MissionRevision, MissionRevision.id == Stage.revision_id)
+        .join(Mission, Mission.id == MissionRevision.mission_id)
+        .join(Wave, Wave.id == Mission.wave_id)
+        .join(Challenges, Challenges.id == ActiveStage.challenge_id)
+        .filter(
+            Wave.id == ActiveStage.wave_id,
+            Wave.status == "published",
+            Wave.published_at <= datetime.now(timezone.utc).replace(tzinfo=None),
+            db.or_(Wave.due_at.is_(None), Wave.published_at >= Wave.due_at),
+            MissionRevision.published_at == Wave.published_at,
+            Stage.ordinal == 1,
+            Stage.challenge_id == ActiveStage.challenge_id,
+            Challenges.state == "visible",
+        )
+    )
+
+
+def permitted_challenges():
+    if not current_app.config.get("KN1GHTS_EVENT_ENABLED") or (
+        has_request_context() and is_admin()
+    ):
+        return None
+    if (
+        not has_request_context()
+        or participant_denial(get_current_user())
+        or not mission_content_open()
+    ):
+        return set()
+    user = get_current_user()
+    return {
+        challenge_id
+        for challenge_id, requirements in active_first_stages().with_entities(
+            ActiveStage.challenge_id, Challenges.requirements
+        )
+        if prerequisites_met(requirements, user)
+    }
+
+
+def prerequisites_met(requirements, user):
+    prerequisites = (requirements or {}).get("prerequisites")
+    if not prerequisites:
+        return True
+    if user is None or not user.team_id:
+        return False
+    solved = {
+        challenge_id
+        for (challenge_id,) in Solves.query.with_entities(Solves.challenge_id).filter(
+            Solves.team_id == user.team_id, Solves.challenge_id.in_(prerequisites)
+        )
+    }
+    return set(prerequisites) <= solved
+
+
+def require_stage(challenge_id, *, lock=False, user=None):
+    if not current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        return
+    if not mission_content_open() or type(challenge_id) is not int:
+        abort(404)
+    row = active_first_stages().filter(ActiveStage.challenge_id == challenge_id)
+    if lock:
+        candidate = row.first()
+        if candidate is None:
+            abort(404)
+        if db.engine.dialect.name == "sqlite":
+            lock_row(db.session, Wave.__table__, candidate.wave_id)
+        wave = (
+            Wave.query.filter_by(id=candidate.wave_id)
+            .with_for_update(read=True)
+            .first()
+        )
+        if wave is None or wave.status != "published":
+            abort(404)
+        row = row.filter(ActiveStage.wave_id == wave.id).with_for_update(read=True)
+    stage = row.with_entities(ActiveStage.challenge_id, Challenges.requirements).first()
+    if stage is None or (
+        user is not None and not prerequisites_met(stage.requirements, user)
+    ):
+        abort(404)
+
+
+def optional_id(value):
+    if type(value) is int:
+        return value
+    if (
+        isinstance(value, str)
+        and value.isascii()
+        and value.isdecimal()
+        and len(value) <= 10
+    ):
+        return int(value)
+    return None
+
+
+def scoped_resource(args, field, model):
+    resource_id = optional_id(args.get(field))
+    resource = db.session.get(model, resource_id) if resource_id is not None else None
+    require_stage(
+        resource.challenge_id if resource else None,
+        lock=request.method == "POST",
+        user=get_current_user(),
+    )
+
+
+def protect_stage_request(endpoint):
+    args = request.view_args or {}
+    if endpoint == "api.challenges_challenge_attempt":
+        payload = request.get_json(silent=True) if request.is_json else request.form
+        value = payload.get("challenge_id") if hasattr(payload, "get") else None
+        require_stage(optional_id(value), lock=True, user=get_current_user())
+    elif endpoint.startswith("api.challenges_") and "challenge_id" in args:
+        require_stage(optional_id(args["challenge_id"]), user=get_current_user())
+    elif "hint_id" in args and endpoint.startswith("api.hints_"):
+        scoped_resource(args, "hint_id", Hints)
+    elif "solution_id" in args and endpoint.startswith("api.solutions_"):
+        scoped_resource(args, "solution_id", Solutions)
+    elif endpoint == "api.unlocks_unlock_list" and request.method == "POST":
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or payload.get("type") not in (
+            "hints",
+            "solutions",
+        ):
+            abort(404)
+        model = Hints if payload["type"] == "hints" else Solutions
+        scoped_resource(payload, "target", model)
+    elif endpoint.startswith(("api.users_", "api.teams_")):
+        # These aggregate projections include historical challenge identifiers.
+        abort(404)
+
+
+def scope_solve_history(query):
+    allowed = permitted_challenges()
+    return query if allowed is None else query.filter(Solves.challenge_id.in_(allowed))

@@ -400,7 +400,7 @@ def files(path):
     if f.type in ("challenge", "solution"):
         from CTFd.plugins.kn1ghts.policy import protect_download
 
-        protect_download()
+        protect_download(f)
     if f.type == "challenge":
         if challenges_visible():
             if current_user.is_admin() is False:

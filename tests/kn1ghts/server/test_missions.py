@@ -1,21 +1,7 @@
-import pytest
-
 from CTFd.models import Challenges, Users, db
 from CTFd.plugins.kn1ghts.models import Mission
-from tests.helpers import create_ctfd, destroy_ctfd, login_as_user
+from tests.helpers import login_as_user
 from tests.kn1ghts.server.test_onboarding import mutate
-
-
-@pytest.fixture
-def event_app(monkeypatch):
-    monkeypatch.setenv("KN1GHTS_ENABLED", "true")
-    app = create_ctfd(enable_plugins=True, user_mode="teams")
-    with app.app_context():
-        ids = challenge_ids()
-    try:
-        yield app, ids
-    finally:
-        destroy_ctfd(app)
 
 
 def challenge_ids():

@@ -1,7 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-from CTFd.models import db
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
     MissionRevision,
@@ -10,7 +9,7 @@ from CTFd.plugins.kn1ghts.models import (
 )
 from CTFd.plugins.kn1ghts.waves import process_due
 from tests.helpers import login_as_user
-from tests.kn1ghts.server.test_missions import draft, event_app  # noqa: F401
+from tests.kn1ghts.server.test_missions import draft
 from tests.kn1ghts.server.test_onboarding import mutate
 
 
@@ -88,3 +87,43 @@ def test_conflict_rolls_back_and_cancel_keeps_draft(event_app):
     cancelled = command(staff, second, "cancel", "cancel")
     assert cancelled.json["data"]["state"] == "draft"
     assert command(staff, second, "publish", "old").status_code == 409
+
+
+def test_failed_worker_publication_retries_after_rollback(event_app, monkeypatch):
+    from CTFd.plugins.kn1ghts import waves
+    from CTFd.plugins.kn1ghts.missions import MissionConflict
+
+    app, ids = event_app
+    staff = login_as_user(app, name="admin")
+    wave = mutate(staff, "/staff/missions", draft(ids)).json["data"]
+    clock = datetime(2026, 12, 27, 3, 30)
+    monkeypatch.setattr(waves, "now_utc", lambda: clock)
+    due = clock + timedelta(seconds=2)
+    assert (
+        command(
+            staff, wave, "schedule", "schedule", due_at=due.isoformat() + "Z"
+        ).status_code
+        == 200
+    )
+
+    def fail_after_publication(wave, now):
+        original(wave, now)
+        raise MissionConflict()
+
+    original = waves.publish
+    monkeypatch.setattr(waves, "publish", fail_after_publication)
+    clock = due
+    with app.app_context():
+        process_due()
+        job = WavePublication.query.one()
+        assert job.status == "pending" and job.failures == 1
+        assert ActiveStage.query.count() == 0
+        assert MissionRevision.query.one().published_at is None
+        clock = job.retry_at
+
+    monkeypatch.setattr(waves, "publish", original)
+    with app.app_context():
+        process_due()
+        assert WavePublication.query.one().status == "done"
+        assert WaveCommand.query.filter_by(action="publish").count() == 1
+        assert ActiveStage.query.count() == 5

@@ -23,9 +23,27 @@ def now_utc():
 
 
 def serialize_wave(wave):
+    revision_id = (
+        db.session.query(MissionRevision.id)
+        .join(Mission, Mission.id == MissionRevision.mission_id)
+        .filter(Mission.wave_id == wave.id)
+        .order_by(Mission.id, MissionRevision.revision_no.desc())
+        .limit(1)
+        .scalar()
+    )
+    actions = {
+        "draft": ["schedule", "publish"],
+        "scheduled": ["cancel"]
+        + (["publish"] if wave.due_at and wave.due_at <= now_utc() else []),
+        "published": ["withdraw"],
+    }
     return {
         "id": wave.id,
         "state": wave.status,
+        "status": wave.status,
+        "title": f"Wave {wave.id}",
+        "active_revision_id": revision_id if wave.status != "withdrawn" else None,
+        "allowed_actions": actions.get(wave.status, []),
         "version": wave.version,
         **{
             field: value.isoformat() + "Z" if value else None

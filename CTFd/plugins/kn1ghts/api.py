@@ -259,3 +259,110 @@ def staff_wave_command(wave_id):
             422, "invalid_input", "Invalid wave command or scheduling timestamp."
         )
     return jsonify(success=True, data=outcome)
+
+
+@api.get("/missions")
+@api.get("/missions/<slug>")
+def player_missions(slug=None):
+    from CTFd.plugins.kn1ghts.models import Mission
+    from CTFd.plugins.kn1ghts.policy import participant_denial
+    from CTFd.plugins.kn1ghts.projections import (
+        first_by_mission,
+        mission_projection,
+        mission_rows,
+    )
+
+    if participant_denial(get_current_user()):
+        return failure(404, "not_found", "Mission not found.")
+    first = first_by_mission()
+    query = mission_rows()
+    if slug is not None:
+        row = query.filter(Mission.slug == slug).first()
+        if row is not None:
+            mission, revision, wave = row
+            projection = mission_projection(mission, revision, wave, first)
+            if projection is not None:
+                if (
+                    projection["state"] == "released"
+                    and first[mission.id][1] == revision.id
+                ):
+                    projection.update(
+                        revision=revision.revision_no,
+                        sections=[
+                            {
+                                "id": index,
+                                "heading": section["heading"],
+                                "body": section["body"],
+                                "asset_ids": [],
+                            }
+                            for index, section in enumerate(revision.sections, 1)
+                        ],
+                        stages=[
+                            {
+                                "ordinal": 1,
+                                "state": "available",
+                                "challenge_ref": first[mission.id][0],
+                            }
+                        ],
+                    )
+                elif projection["state"] == "released":
+                    return failure(404, "not_found", "Mission not found.")
+                return jsonify(success=True, data=projection)
+        return failure(404, "not_found", "Mission not found.")
+
+    cursor = request.args.get("cursor")
+    if cursor is not None:
+        if len(cursor) > 80:
+            return failure(422, "invalid_input", "Invalid mission cursor.")
+        query = query.filter(Mission.slug > cursor)
+    items = []
+    for mission, revision, wave in query.order_by(Mission.slug):
+        projection = mission_projection(mission, revision, wave, first)
+        if projection is not None:
+            items.append(projection)
+        if len(items) == 51:
+            break
+    return jsonify(
+        success=True,
+        data={
+            "items": items[:50],
+            "next_cursor": items[49]["slug"] if len(items) > 50 else None,
+        },
+    )
+
+
+@api.get("/staff/preview")
+def staff_preview():
+    from CTFd.plugins.kn1ghts.models import Mission, MissionRevision, Wave
+    from CTFd.plugins.kn1ghts.projections import (
+        first_by_mission,
+        mission_projection,
+        mission_rows,
+    )
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    revision_id = request.args.get("revision_id", type=int)
+    persona = request.args.get("persona")
+    if not revision_id or persona not in ("team-a", "team-b"):
+        return failure(
+            422, "invalid_input", "Select a wave revision and synthetic persona."
+        )
+    wave_id = (
+        db.session.query(Mission.wave_id)
+        .join(MissionRevision, MissionRevision.mission_id == Mission.id)
+        .filter(MissionRevision.id == revision_id)
+        .scalar()
+    )
+    if wave_id is None:
+        return failure(404, "not_found", "Wave revision not found.")
+    first = first_by_mission(synthetic=True)
+    items = [
+        projection
+        for mission, revision, wave in mission_rows()
+        .filter(Wave.id == wave_id)
+        .order_by(Mission.slug)
+        if (projection := mission_projection(mission, revision, wave, first))
+        is not None
+    ]
+    return jsonify(success=True, data={"items": items})

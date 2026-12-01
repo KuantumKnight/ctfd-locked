@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 
 from CTFd.models import Challenges, Solves, Teams, Users, db
-from CTFd.plugins.kn1ghts.policy import participant_denial
+from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
 from CTFd.utils import get_config
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.dates import ctf_ended, ctf_paused, ctftime
@@ -53,7 +53,8 @@ def actor():
     return user, team
 
 
-def resource_allowed(user, team, challenge, live=True):
+def resource_allowed(user, team, challenge, live=True, lock=False):
+    require_stage(challenge.id if challenge else None, lock=lock)
     denied = participant_denial(user, team)
     if denied:
         abort(403, denied[2])
@@ -79,7 +80,7 @@ def resource_allowed(user, team, challenge, live=True):
 def accessible(challenge_id, live=True):
     user, team = actor()
     challenge = LockedChallenge.query.get(challenge_id)
-    resource_allowed(user, team, challenge, live)
+    resource_allowed(user, team, challenge, live, lock=True)
     return user, team, challenge
 
 

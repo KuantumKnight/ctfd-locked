@@ -9,6 +9,7 @@ from pathlib import Path
 import certifi
 import requests
 import urllib3
+from flask import current_app
 
 from CTFd.models import db
 from CTFd.utils import get_config
@@ -118,6 +119,23 @@ def provision(instance_id):
     challenge = LockedChallenge.query.get(issued.challenge_id)
     if issued.revision != challenge.revision:
         return
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from werkzeug.exceptions import NotFound
+
+        from CTFd.plugins.kn1ghts.policy import require_stage
+
+        try:
+            require_stage(challenge.id, lock=True)
+        except NotFound:
+            return
+        row = (
+            Instance.query.filter_by(id=instance_id)
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+        if not row or row.status not in ("queued", "starting"):
+            return
     generation = row.generation
     row.status, row.updated_at = "starting", utcnow()
     db.session.commit()

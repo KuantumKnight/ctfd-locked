@@ -96,4 +96,20 @@ class ScoreboardDetail(Resource):
         count = max(1, min(count, 50))
         bracket_id = request.args.get("bracket_id")
         response = get_scoreboard_detail(count=count, bracket_id=bracket_id)
+        from CTFd.plugins.kn1ghts.policy import permitted_challenges
+
+        allowed = permitted_challenges()
+        if allowed is not None:
+            response = {
+                place: dict(
+                    account,
+                    solves=[
+                        solve
+                        for solve in account["solves"]
+                        if solve["challenge_id"] is None
+                        or solve["challenge_id"] in allowed
+                    ],
+                )
+                for place, account in response.items()
+            }
         return {"success": True, "data": response}
