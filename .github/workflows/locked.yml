@@ -34,7 +34,7 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-locked.txt pytest==8.4.2
       - run: python -m pytest tests/kn1ghts/server tests/locked tests/api/v1/test_challenges.py tests/api/v1/test_csrf.py -q
   runner:
-    if: false
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -64,6 +64,21 @@ jobs:
       - run: pip install cryptography==45.0.6 requests==2.32.4
       - run: python scripts/locked_init.py
       - run: python scripts/locked_dev_cert.py
+      - name: Check production runner credential allowlist
+        env:
+          LOCKED_PLATFORM_URL: https://platform.example.test:9443
+          LOCKED_GATEWAY_DOMAIN: challenges.example.test
+          LOCKED_SERVICE_TOKEN: runner-service-fixture
+          LOCKED_CA: /etc/locked/tls/ca.crt
+          LOCKED_CLIENT_CERT: /etc/locked/tls/runner.crt
+          LOCKED_CLIENT_KEY: /etc/locked/tls/runner.key
+          LOCKED_ENCRYPTION_KEY: platform-only-fixture
+          LOCKED_DIGEST_KEY: platform-only-fixture
+          DATABASE_URL: platform-only-fixture
+          SECRET_KEY: platform-only-fixture
+        run: |
+          docker compose -f deploy/compose.runner.yml config --format json |
+            python -c 'import json,sys; env = json.load(sys.stdin)["services"]["runner"]["environment"]; assert "LOCKED_SERVICE_TOKEN" in env; assert not {"LOCKED_ENCRYPTION_KEY","LOCKED_DIGEST_KEY","DATABASE_URL","SECRET_KEY"} & env.keys()'
       - name: Configure the disposable wave fixture
         run: |
           printf '\nKN1GHTS_ENABLED=true\n' >> .env.locked
