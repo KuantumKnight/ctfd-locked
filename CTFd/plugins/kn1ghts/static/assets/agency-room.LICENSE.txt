@@ -1,0 +1,3 @@
+agency-room.svg: original KN1GHTS artwork drawn for this repository.
+No third-party artwork, fonts, textures, or network references.
+Distributed under the repository's Apache License, Version 2.0 (see LICENSE).
