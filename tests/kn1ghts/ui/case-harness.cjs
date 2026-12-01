@@ -1,7 +1,7 @@
 // Synthetic projections for UI tests. This helper is never served by the app.
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
-const origin = "http://kn1ghts.test";
+const origin = "https://kn1ghts.test";
 const entry = origin + "/kn1ghts/";
 const assets = path.resolve(__dirname, "../../../CTFd/plugins/kn1ghts/static");
 const screenshotDir = process.env.KN1GHTS_SCREENSHOTS;

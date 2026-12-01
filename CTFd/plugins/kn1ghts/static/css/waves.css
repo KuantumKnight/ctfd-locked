@@ -1,0 +1,105 @@
+.wave-console {
+  width: min(100% - 32px, 1120px);
+  margin-inline: auto;
+  padding-block: 32px 56px;
+  display: grid;
+  gap: 16px;
+}
+
+.wave-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wave-header h1 {
+  margin-top: 4px;
+}
+.wave-console > button {
+  justify-self: start;
+}
+.wave-console [role="status"]:empty {
+  display: none;
+}
+.wave-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.wave-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: clamp(16px, 4vw, 24px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--brass);
+  overflow-wrap: anywhere;
+}
+
+.wave-panel form,
+.wave-panel form > div {
+  display: grid;
+  gap: 8px;
+}
+
+.wave-panel select,
+.wave-panel input,
+.wave-panel textarea {
+  color: var(--ink);
+  background: var(--inset);
+  font: inherit;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.wave-panel button {
+  justify-self: start;
+}
+.wave-panel button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.wave-meta {
+  display: grid;
+  gap: 8px;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  margin: 0;
+}
+.wave-meta div {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 8px;
+}
+.wave-meta dt {
+  color: var(--muted);
+}
+.wave-meta dd {
+  margin: 0;
+}
+.wave-preview-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-inline-start: 2px solid var(--brass);
+  background: var(--inset);
+}
+.wave-preview-card h3 {
+  margin: 0 0 4px;
+}
+
+@media (max-width: 740px) {
+  .wave-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

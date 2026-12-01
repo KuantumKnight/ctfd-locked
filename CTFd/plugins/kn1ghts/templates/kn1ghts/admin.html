@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wave control · KN1GHTS</title>
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/waves.css') }}" />
+  <script type="module" src="{{ url_for('kn1ghts.static', filename='js/waves.js') }}"></script>
+</head>
+<body>
+  <main class="wave-console" data-wave-console data-nonce="{{ Session.nonce }}">
+    <header class="wave-header">
+      <div><p class="eyebrow">Staff operations</p><h1>Wave control</h1></div>
+      <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
+    </header>
+    <p role="status" data-wave-status></p>
+    <button class="action" type="button" data-wave-refresh>Refresh waves</button>
+    <div class="wave-layout" data-wave-layout aria-busy="false" hidden>
+      <section class="wave-panel" aria-labelledby="wave-details">
+        <h2 id="wave-details">Release controls</h2>
+        <label for="wave-select">Wave</label>
+        <select id="wave-select" data-wave-select></select>
+        <dl class="wave-meta">
+          <div><dt>Status</dt><dd data-wave-state></dd></div>
+          <div><dt>Version</dt><dd data-wave-version></dd></div>
+          <div><dt>Release time</dt><dd data-wave-due></dd></div>
+        </dl>
+        <form data-wave-form>
+          <label for="wave-action">Action</label>
+          <select id="wave-action" name="action" data-wave-action required></select>
+          <div data-wave-time-field hidden>
+            <label for="wave-due">Release date and time (IST · UTC+05:30)</label>
+            <input id="wave-due" name="due" type="datetime-local" step="60" />
+          </div>
+          <label for="wave-reason">Reason</label>
+          <textarea id="wave-reason" name="reason" rows="3" required></textarea>
+          <button type="submit" class="action primary" data-wave-command>Submit command</button>
+        </form>
+      </section>
+      <section class="wave-panel" aria-labelledby="wave-preview">
+        <h2 id="wave-preview">Participant preview</h2>
+        <form data-wave-preview-form>
+          <label for="wave-persona">Synthetic persona</label>
+          <select id="wave-persona" name="persona">
+            <option value="team-a">Team A</option>
+            <option value="team-b">Team B</option>
+          </select>
+          <button class="action" type="submit" data-wave-preview-button>Load participant view</button>
+        </form>
+        <p role="status" data-wave-preview-status></p>
+        <div data-wave-preview-results></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

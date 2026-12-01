@@ -13,13 +13,16 @@ from tests.helpers import create_ctfd, destroy_ctfd
 
 def main():
     template = sys.argv[1]
-    if template not in {"login", "register", "onboarding", "dossier"}:
+    if template not in {"login", "register", "onboarding", "dossier", "waves"}:
         raise ValueError("Unknown UI fixture")
     os.environ["KN1GHTS_ENABLED"] = "true"
     app = create_ctfd(enable_plugins=True)
     try:
         with app.test_request_context():
-            if template in {"onboarding", "dossier"}:
+            if template == "waves":
+                session["nonce"] = "ui-fixture-nonce"
+                print(render_template("kn1ghts/admin.html"))
+            elif template in {"onboarding", "dossier"}:
                 app.jinja_env.globals["authed"] = lambda: True
                 session["nonce"] = "ui-fixture-nonce"
                 print(
