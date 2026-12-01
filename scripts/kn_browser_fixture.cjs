@@ -17,6 +17,9 @@ chromium.launch = async (options) => {
     const goto = page.goto.bind(page);
     page.goto = (url, options) =>
       goto(url, { waitUntil: "domcontentloaded", ...options });
+    const waitForURL = page.waitForURL.bind(page);
+    page.waitForURL = (url, options) =>
+      waitForURL(url, { waitUntil: "domcontentloaded", ...options });
     return page;
   };
   return browser;
