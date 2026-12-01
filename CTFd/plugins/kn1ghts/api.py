@@ -173,3 +173,40 @@ def intro():
         success=True,
         data={"intro_state": row.intro_state, "checkpoint": row.checkpoint},
     )
+
+
+@api.post("/staff/missions")
+@api.patch("/staff/missions/<int:mission_id>")
+def staff_mission(mission_id=None):
+    from sqlalchemy.exc import IntegrityError
+
+    from CTFd.plugins.kn1ghts.missions import MissionConflict, save_draft
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    try:
+        mission, revision, wave = save_draft(
+            request.json, g.kn1ghts_user_id, mission_id
+        )
+        db.session.commit()
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Mission or wave not found.")
+    except (MissionConflict, IntegrityError):
+        db.session.rollback()
+        return failure(409, "version_conflict", "Refresh the draft or wave and retry.")
+    except ValueError as error:
+        db.session.rollback()
+        return failure(422, "invalid_input", str(error))
+    return (
+        jsonify(
+            success=True,
+            data={
+                "id": mission.id,
+                "revision": revision.revision_no,
+                "wave_id": wave.id,
+                "version": wave.version,
+            },
+        ),
+        201 if mission_id is None else 200,
+    )
