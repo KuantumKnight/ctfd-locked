@@ -355,6 +355,9 @@ def process_one(kinds=None):
 
 
 def maintenance():
+    from CTFd.plugins.kn1ghts.waves import process_due
+
+    process_due()
     now = utcnow()
     heartbeat = State.query.get("worker_heartbeat")
     if not heartbeat:

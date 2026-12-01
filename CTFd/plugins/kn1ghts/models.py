@@ -83,3 +83,43 @@ class Stage(db.Model):
         db.UniqueConstraint("revision_id", "challenge_id"),
         db.CheckConstraint("ordinal > 0"),
     )
+
+
+class ActiveStage(db.Model):
+    __tablename__ = "kn_active_stage"
+
+    challenge_id = db.Column(
+        db.Integer, db.ForeignKey("challenges.id"), primary_key=True
+    )
+    stage_id = db.Column(
+        db.Integer, db.ForeignKey("kn_stage.id"), nullable=False, unique=True
+    )
+    wave_id = db.Column(
+        db.Integer, db.ForeignKey("kn_wave.id"), nullable=False, index=True
+    )
+
+
+class WaveCommand(db.Model):
+    __tablename__ = "kn_wave_command"
+
+    wave_id = db.Column(db.Integer, db.ForeignKey("kn_wave.id"), primary_key=True)
+    command_key = db.Column(db.String(80), primary_key=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    action = db.Column(db.String(12), nullable=False)
+    expected_version = db.Column(db.Integer, nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    due_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    outcome = db.Column(db.JSON, nullable=False)
+
+
+class WavePublication(db.Model):
+    __tablename__ = "kn_wave_outbox"
+
+    wave_id = db.Column(db.Integer, db.ForeignKey("kn_wave.id"), primary_key=True)
+    version = db.Column(db.Integer, primary_key=True)
+    due_at = db.Column(db.DateTime, nullable=False)
+    retry_at = db.Column(db.DateTime, nullable=False)
+    status = db.Column(db.String(12), nullable=False, default="pending")
+    failures = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = (db.Index("ix_kn_wave_outbox_due", "status", "retry_at"),)

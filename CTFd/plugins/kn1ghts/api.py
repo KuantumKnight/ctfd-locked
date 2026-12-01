@@ -210,3 +210,52 @@ def staff_mission(mission_id=None):
         ),
         201 if mission_id is None else 200,
     )
+
+
+@api.get("/staff/waves")
+@api.get("/staff/waves/<int:wave_id>")
+def staff_waves(wave_id=None):
+    from CTFd.plugins.kn1ghts.models import Wave
+    from CTFd.plugins.kn1ghts.waves import serialize_wave
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    if wave_id is None:
+        return jsonify(
+            success=True,
+            data={
+                "items": [serialize_wave(wave) for wave in Wave.query.order_by(Wave.id)]
+            },
+        )
+    wave = db.session.get(Wave, wave_id)
+    if wave is None:
+        return failure(404, "not_found", "Wave not found.")
+    return jsonify(success=True, data=serialize_wave(wave))
+
+
+@api.post("/staff/waves/<int:wave_id>/command")
+def staff_wave_command(wave_id):
+    from sqlalchemy.exc import IntegrityError, OperationalError
+
+    from CTFd.plugins.kn1ghts.missions import MissionConflict
+    from CTFd.plugins.kn1ghts.waves import apply_command, validate_command
+
+    if get_current_user().type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    try:
+        outcome = apply_command(
+            wave_id, g.kn1ghts_user_id, *validate_command(request.json)
+        )
+        db.session.commit()
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Wave not found.")
+    except (MissionConflict, IntegrityError, OperationalError):
+        db.session.rollback()
+        return failure(409, "version_conflict", "Refresh the wave and retry.")
+    except (ValueError, OverflowError):
+        db.session.rollback()
+        return failure(
+            422, "invalid_input", "Invalid wave command or scheduling timestamp."
+        )
+    return jsonify(success=True, data=outcome)
