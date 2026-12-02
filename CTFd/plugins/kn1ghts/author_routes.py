@@ -3,13 +3,15 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from CTFd.models import db
 from CTFd.plugins.kn1ghts import authors
-from CTFd.plugins.kn1ghts.api import failure
+from CTFd.plugins.kn1ghts.api import failure, session_error
 from CTFd.plugins.kn1ghts.author_manifest import InvalidManifest, validate_manifest
 from CTFd.plugins.kn1ghts.missions import MissionConflict, text
 from CTFd.plugins.kn1ghts.models import AuthorDraft, Mission
 from CTFd.utils.user import get_current_user
 
 author_api = Blueprint("authoring", __name__)
+for status_code in (401, 403, 404):
+    author_api.register_error_handler(status_code, session_error)
 
 
 @author_api.before_request

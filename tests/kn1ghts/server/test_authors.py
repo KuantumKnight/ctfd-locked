@@ -126,7 +126,10 @@ def test_author_scopes_previews_and_manifest_validation(event_app):
     grant(staff, first_id, ids)
     grant(staff, other_id, [])
     assert app.test_client().get(API + "/author/drafts").status_code == 401
-    assert participant.get(API + "/author/drafts").status_code == 403
+    denied = participant.get(API + "/author/drafts")
+    assert denied.status_code == 403
+    assert denied.json["error"]["code"] == "forbidden"
+    assert denied.cache_control.no_store
     assert staff.get(API + "/author/drafts").status_code == 403
     one = create(first, "training-file")
     create(first, "another-file")
@@ -134,7 +137,10 @@ def test_author_scopes_previews_and_manifest_validation(event_app):
     assert len(response_data(first.get(API + "/author/drafts"))["items"]) == 2
     assert len(response_data(other.get(API + "/author/drafts"))["items"]) == 1
     path = f"/author/drafts/{one['id']}"
-    assert other.get(API + path).status_code == 404
+    denied = other.get(API + path)
+    assert denied.status_code == 404
+    assert denied.json["error"]["code"] == "not_found"
+    assert denied.cache_control.no_store
     assert (
         mutate(
             other,
