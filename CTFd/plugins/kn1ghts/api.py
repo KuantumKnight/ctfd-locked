@@ -38,7 +38,11 @@ def no_store(response):
 
 @api.before_request
 def onboarded_session():
-    if request.endpoint == "kn1ghts_api.bootstrap":
+    if request.endpoint in (
+        "kn1ghts_api.bootstrap",
+        "kn1ghts_api.standings",
+        "kn1ghts_api.wanted",
+    ):
         return
     user = get_current_user()
     if user is None:
@@ -620,3 +624,92 @@ def staff_announcement():
                 409, "version_conflict", "Refresh and retry the announcement."
             )
     return jsonify(success=True, data=publication_result(row)), 201
+
+
+def standings_page(items, **extra):
+    from CTFd.plugins.kn1ghts.standings import paginate
+
+    try:
+        data = paginate(
+            items, request.args.get("limit", "25"), request.args.get("cursor")
+        )
+    except ValueError:
+        return failure(422, "invalid_input", "Supply a valid limit and cursor.")
+    except LookupError:
+        return failure(
+            409,
+            "stale_cursor",
+            "The list changed. Refresh and start from the first page.",
+        )
+    return jsonify(success=True, data={**data, **extra})
+
+
+def active_staff():
+    user = get_current_user()
+    return user is not None and user.type == "admin" and not user.banned
+
+
+@api.get("/standings")
+@api.get("/staff/standings", endpoint="staff_standings")
+def standings():
+    from CTFd.plugins.kn1ghts.standings import standings_view
+    from CTFd.utils.config.visibility import accounts_visible, scores_visible
+
+    staff = request.endpoint == "kn1ghts_api.staff_standings"
+    user = get_current_user()
+    if (staff and not active_staff()) or (
+        not staff
+        and (not accounts_visible() or not scores_visible() or (user and user.banned))
+    ):
+        return failure(403, "forbidden", "Standings are unavailable for this account.")
+    rows, metadata = standings_view(staff=staff)
+    items = [
+        {"rank": rank, "name": row.name, "score": int(row.score)}
+        for rank, row in enumerate(rows, 1)
+    ]
+    return standings_page(items, **metadata)
+
+
+@api.post("/staff/standings/command")
+def standings_command():
+    from CTFd.plugins.kn1ghts.missions import text
+    from CTFd.plugins.kn1ghts.standings import publish_standings
+
+    if not active_staff():
+        return failure(403, "forbidden", "Staff access is required.")
+    action, version = request.json.get("action"), request.json.get("expected_version")
+    if action not in ("unfreeze", "finalize") or type(version) is not int:
+        return failure(
+            422, "invalid_input", "Supply a standings command and expected version."
+        )
+    try:
+        reason = text(request.json.get("reason"), 500)
+    except ValueError:
+        return failure(
+            422, "invalid_input", "Supply a reason of at most 500 characters."
+        )
+    result = publish_standings(action, version, reason, g.kn1ghts_user_id)
+    if result is None:
+        return failure(
+            409,
+            "version_conflict",
+            "Refresh and select an available standings transition.",
+        )
+    return jsonify(success=True, data=result)
+
+
+@api.get("/wanted")
+def wanted():
+    from CTFd.plugins.locked.routes import published_records
+
+    items = [
+        {
+            "id": item["id"],
+            "team": item["team"],
+            "status": item["status"],
+            "appeal_status": item["appeal_status"],
+            "summary": item["summary"],
+        }
+        for item in published_records()
+    ]
+    return standings_page(items)

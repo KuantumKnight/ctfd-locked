@@ -1,3 +1,5 @@
+from flask import current_app, has_app_context
+from sqlalchemy import case
 from sqlalchemy.sql.expression import union_all
 
 from CTFd.cache import cache
@@ -7,8 +9,41 @@ from CTFd.utils.dates import unix_time_to_utc
 from CTFd.utils.modes import get_model
 
 
-@cache.memoize(timeout=60)
+@cache.memoize(
+    timeout=60,
+    unless=lambda: has_app_context()
+    and current_app.config.get("KN1GHTS_EVENT_ENABLED"),
+)
 def get_standings(count=None, bracket_id=None, admin=False, fields=None):
+    if (
+        not admin
+        and not fields
+        and has_app_context()
+        and current_app.config.get("KN1GHTS_EVENT_ENABLED")
+    ):
+        from CTFd.plugins.kn1ghts.standings import standings_view
+
+        rows, _ = standings_view()
+        if bracket_id is not None:
+            rows = [row for row in rows if str(row.bracket_id) == str(bracket_id)]
+        return rows if count is None else rows[:count]
+    freeze = get_config("freeze")
+    cutoff = unix_time_to_utc(freeze) if freeze and not admin else None
+    return query_standings(db.session, count, bracket_id, admin, fields, cutoff=cutoff)
+
+
+def query_standings(
+    session,
+    count=None,
+    bracket_id=None,
+    admin=False,
+    fields=None,
+    *,
+    cutoff=None,
+    score_values=None,
+    exclude_awards=None,
+    include_ties=False
+):
     """
     Get standings as a list of tuples containing account_id, name, and score e.g. [(account_id, team_name, score)].
 
@@ -20,21 +55,26 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
     if fields is None:
         fields = []
     Model = get_model()
+    score = (
+        case(score_values, value=Challenges.id, else_=Challenges.value)
+        if score_values
+        else Challenges.value
+    )
 
     scores = (
-        db.session.query(
+        session.query(
             Solves.account_id.label("account_id"),
-            db.func.sum(Challenges.value).label("score"),
+            db.func.sum(score).label("score"),
             db.func.max(Solves.id).label("id"),
             db.func.max(Solves.date).label("date"),
         )
         .join(Challenges)
-        .filter(Challenges.value != 0)
+        .filter(score != 0)
         .group_by(Solves.account_id)
     )
 
     awards = (
-        db.session.query(
+        session.query(
             Awards.account_id.label("account_id"),
             db.func.sum(Awards.value).label("score"),
             db.func.max(Awards.id).label("id"),
@@ -47,10 +87,11 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
     """
     Filter out solves and awards that are before a specific time point.
     """
-    freeze = get_config("freeze")
-    if not admin and freeze:
-        scores = scores.filter(Solves.date < unix_time_to_utc(freeze))
-        awards = awards.filter(Awards.date < unix_time_to_utc(freeze))
+    if cutoff is not None:
+        scores = scores.filter(Solves.date < cutoff)
+        awards = awards.filter(Awards.date < cutoff)
+    if exclude_awards is not None:
+        awards = awards.filter(~Awards.id.in_(exclude_awards))
 
     """
     Combine awards and solves with a union. They should have the same amount of columns
@@ -61,7 +102,7 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
     Sum each of the results by the team id to get their score.
     """
     sumscores = (
-        db.session.query(
+        session.query(
             results.columns.account_id,
             db.func.sum(results.columns.score).label("score"),
             db.func.max(results.columns.id).label("id"),
@@ -79,9 +120,15 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
 
     Different databases treat time precision differently so resolve by the row ID instead.
     """
+    if include_ties:
+        fields = [
+            *fields,
+            sumscores.c.date.label("tie_at"),
+            sumscores.c.id.label("tie_id"),
+        ]
     if admin:
         standings_query = (
-            db.session.query(
+            session.query(
                 Model.id.label("account_id"),
                 Model.oauth_id.label("oauth_id"),
                 Model.name.label("name"),
@@ -98,11 +145,12 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
                 sumscores.columns.score.desc(),
                 sumscores.columns.date.asc(),
                 sumscores.columns.id.asc(),
+                Model.id.asc(),
             )
         )
     else:
         standings_query = (
-            db.session.query(
+            session.query(
                 Model.id.label("account_id"),
                 Model.oauth_id.label("oauth_id"),
                 Model.name.label("name"),
@@ -118,6 +166,7 @@ def get_standings(count=None, bracket_id=None, admin=False, fields=None):
                 sumscores.columns.score.desc(),
                 sumscores.columns.date.asc(),
                 sumscores.columns.id.asc(),
+                Model.id.asc(),
             )
         )
 

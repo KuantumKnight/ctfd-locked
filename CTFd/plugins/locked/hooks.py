@@ -27,6 +27,7 @@ def prepare_submission(user, team):
         g.locked_sqlite_lock = True
     team = service.lock_team(team.id)
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.fairplay import rejected_from_scoring
         from CTFd.plugins.kn1ghts.policy import participant_denial
 
         db.session.refresh(
@@ -35,6 +36,8 @@ def prepare_submission(user, team):
         denied = participant_denial(user, team, lock=True)
         if denied:
             raise Forbidden(denied[2])
+        if rejected_from_scoring(team.id):
+            raise Forbidden("A reviewed decision disqualifies this team from scoring.")
     row = service.restriction(team.id)
     if row.until:
         db.session.commit()
