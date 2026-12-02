@@ -195,6 +195,19 @@ export function mountOnboarding(
     }
     if (viewer.rules_required) await showRules();
     else if (
+      !enterWhenCleared &&
+      viewer.mode === "native" &&
+      ["#phone", "#phone/inbox"].includes(location.hash)
+    ) {
+      const phone = document.querySelector("[data-phone]");
+      if (phone) {
+        phone.dataset.native = "";
+        const link = phone.querySelector("[data-phone-return]");
+        link.href = phone.dataset.nativeUrl;
+        link.textContent = "Back to challenges";
+      }
+      dialog.close();
+    } else if (
       enterWhenCleared ||
       (viewer.mode === "native" && location.hash !== "#mode")
     )

@@ -38,14 +38,23 @@ function renderTeam({ name, members }) {
     );
     list.append(card);
   }
-  return [heading, members.length ? list : textElement("p", "No occupied member slots.")];
+  return [
+    heading,
+    members.length ? list : textElement("p", "No occupied member slots."),
+  ];
 }
 
 function directoryRow(team) {
   const row = document.createElement("li");
   row.append(
     textElement("strong", team.name),
-    textElement("span", (team.rank == null ? "Unranked" : "Rank " + team.rank) + " · " + team.score + " points"),
+    textElement(
+      "span",
+      (team.rank == null ? "Unranked" : "Rank " + team.rank) +
+        " · " +
+        team.score +
+        " points",
+    ),
   );
   return row;
 }
@@ -72,7 +81,10 @@ function mountTeamPane(pane, directory) {
     results.setAttribute("aria-busy", "true");
     if (cursor == null) results.replaceChildren();
     try {
-      const data = await caseRequest(pagePath(directory ? "teams" : "team", cursor), { signal: request.signal });
+      const data = await caseRequest(
+        pagePath(directory ? "teams" : "team", cursor),
+        { signal: request.signal },
+      );
       if (request.signal.aborted) return;
       if (directory) {
         if (cursor == null) list.replaceChildren();
@@ -81,7 +93,9 @@ function mountTeamPane(pane, directory) {
         results.replaceChildren(list);
         nextCursor = data.next_cursor;
         more.hidden = nextCursor == null;
-        status.textContent = list.childElementCount ? "" : "No other teams are listed.";
+        status.textContent = list.childElementCount
+          ? ""
+          : "No other teams are listed.";
         if (trigger && rows.length && document.activeElement === pane) {
           rows[0].tabIndex = -1;
           rows[0].focus();
@@ -92,11 +106,18 @@ function mountTeamPane(pane, directory) {
       }
     } catch (error) {
       if (request.signal.aborted) return;
-      if (error.status === 401 || error.status === 403) results.replaceChildren();
-      if (error.status === 401) status.textContent = "Sign in to use the spy phone.";
-      else if (error.status === 403) status.textContent = error.detail || "This view is unavailable.";
-      else status.textContent = directory ? "The team directory could not be loaded." : "Your team could not be loaded.";
-      failedCursor = error.status === 403 || error.status === 401 ? null : cursor;
+      if (error.status === 401 || error.status === 403)
+        results.replaceChildren();
+      if (error.status === 401)
+        status.textContent = "Sign in to use the spy phone.";
+      else if (error.status === 403)
+        status.textContent = error.detail || "This view is unavailable.";
+      else
+        status.textContent = directory
+          ? "The team directory could not be loaded."
+          : "Your team could not be loaded.";
+      failedCursor =
+        error.status === 403 || error.status === 401 ? null : cursor;
       retry.hidden = false;
     } finally {
       if (pending === request) {
@@ -114,7 +135,9 @@ function mountTeamPane(pane, directory) {
 const phone = document.querySelector("[data-phone]");
 if (phone) {
   const tabs = Array.from(phone.querySelectorAll('[role="tab"]'));
-  const panes = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls")));
+  const panes = tabs.map((tab) =>
+    document.getElementById(tab.getAttribute("aria-controls")),
+  );
   const loads = [mountTeamPane(panes[0], false), mountTeamPane(panes[1], true)];
   let active = 0;
 
@@ -129,16 +152,19 @@ if (phone) {
     tabs[index].focus();
   }
 
+  function select(index) {
+    active = index;
+    tabs.forEach((item, i) => {
+      item.setAttribute("aria-selected", String(i === active));
+      item.tabIndex = i === active ? 0 : -1;
+      panes[i].hidden = i !== active;
+    });
+    refresh();
+  }
+
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => {
-      if (active !== index) {
-        active = index;
-        tabs.forEach((item, i) => {
-          item.setAttribute("aria-selected", String(i === active));
-          panes[i].hidden = i !== active;
-        });
-        refresh();
-      }
+      if (active !== index) select(index);
       focusTab(index);
     });
     tab.addEventListener("keydown", (event) => {
@@ -154,15 +180,18 @@ if (phone) {
       }
     });
   });
-  new MutationObserver(refresh).observe(phone, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(refresh).observe(phone, {
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) refresh();
   });
-  phone.addEventListener("phone:native", () => {
-    const link = phone.querySelector("[data-phone-return]");
-    link.href = phone.dataset.nativeUrl;
-    link.textContent = "Back to challenges";
-  });
-  refresh();
+  function openDeepLink() {
+    if (location.hash === "#phone/inbox") select(2);
+  }
+  window.addEventListener("hashchange", openDeepLink);
+  if (location.hash === "#phone/inbox") openDeepLink();
+  else refresh();
 }
