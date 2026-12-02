@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
+from CTFd.plugins.kn1ghts.projections import shell
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user
 
 URL = "/api/v1/kn1ghts/bootstrap"
@@ -80,5 +81,27 @@ def test_disabled_preserves_native_routes(monkeypatch):
         assert client.get("/kn1ghts/").status_code == 404
         assert client.get("/login").status_code == 200
         assert client.get("/api/v1/locked/records").status_code == 200
+    finally:
+        destroy_ctfd(app)
+
+
+@pytest.mark.parametrize(
+    ("root", "bundled"), [("/", False), ("/", True), ("/event", True)]
+)
+def test_native_phone_script_is_registered_when_bundled(
+    monkeypatch, tmp_path, root, bundled
+):
+    monkeypatch.setenv("KN1GHTS_ENABLED", "true")
+    monkeypatch.setattr(shell, "static_folder", str(tmp_path))
+    if bundled:
+        script = tmp_path / "js" / "native-phone.js"
+        script.parent.mkdir()
+        script.write_text("// Synthetic registration fixture.", encoding="utf-8")
+    app = create_ctfd(enable_plugins=True, application_root=root)
+    try:
+        with app.app_context():
+            asset_url = root.rstrip("/") + "/kn1ghts/static/js/native-phone.js"
+            scripts = app.jinja_env.globals["Plugins"].scripts
+            assert (f'src="{asset_url}"' in scripts) is bundled
     finally:
         destroy_ctfd(app)
