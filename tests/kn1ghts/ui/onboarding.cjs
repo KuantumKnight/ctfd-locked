@@ -61,6 +61,9 @@ async function routeFixture(page, markup, viewer) {
         ...(viewer.authenticated && { viewer }),
       });
     }
+    if (operation === "announcements" && request.method() === "GET") {
+      return json({ items: [], unread_count: 0, next_cursor: null });
+    }
     if (operation === "rules" && request.method() === "GET") {
       return json({
         revision_id: revision,

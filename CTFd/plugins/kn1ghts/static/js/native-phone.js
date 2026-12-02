@@ -21,7 +21,9 @@
       badge.hidden = true;
       link.append(badge);
       item.append(link);
-      main.prepend(item);
+      const heading = main.querySelector(":scope > .jumbotron");
+      if (heading) heading.after(item);
+      else main.append(item);
 
       watchAnnouncements(async () => {
         try {
