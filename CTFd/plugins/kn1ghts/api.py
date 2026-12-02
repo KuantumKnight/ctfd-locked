@@ -474,3 +474,46 @@ def stage_detail(ref):
             "solution_id": challenge["solution_id"],
         },
     )
+
+
+def phone_participant(user):
+    from CTFd.plugins.kn1ghts.policy import participant_denial
+
+    if user.type == "admin":
+        return 403, "participant_required", "Use a participant account."
+    return participant_denial(user)
+
+
+def phone_page_args(maximum_cursor=2147483647):
+    cursor = request.args.get("cursor", "0")
+    limit = request.args.get("limit", "25")
+    if (
+        re.fullmatch(r"[0-9]{1,18}", cursor) is None
+        or re.fullmatch(r"[0-9]{1,2}", limit) is None
+        or not 0 <= int(cursor) <= maximum_cursor
+        or not 1 <= int(limit) <= 50
+    ):
+        raise ValueError("Invalid page cursor or limit.")
+    return int(cursor), int(limit)
+
+
+@api.get("/team")
+@api.get("/teams", defaults={"directory": True})
+def phone_team(directory=False):
+    from CTFd.plugins.kn1ghts.phone import directory_page, own_team
+    from CTFd.utils.config.visibility import accounts_visible, scores_visible
+
+    user = get_current_user()
+    if denied := phone_participant(user):
+        return failure(*denied)
+    if not directory:
+        return jsonify(success=True, data=own_team(user))
+    if not accounts_visible() or not scores_visible():
+        return failure(
+            403, "directory_unavailable", "The team directory is unavailable."
+        )
+    try:
+        cursor, limit = phone_page_args()
+    except ValueError as error:
+        return failure(422, "invalid_input", str(error))
+    return jsonify(success=True, data=directory_page(user, cursor, limit))
