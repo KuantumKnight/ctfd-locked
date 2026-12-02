@@ -498,3 +498,125 @@ def stage_detail(ref):
             "solution_id": challenge["solution_id"],
         },
     )
+
+
+def phone_participant(user):
+    from CTFd.plugins.kn1ghts.policy import participant_denial
+
+    if user.type == "admin":
+        return 403, "participant_required", "Use a participant account."
+    return participant_denial(user)
+
+
+def phone_page_args():
+    cursor = request.args.get("cursor", "0")
+    limit = request.args.get("limit", "25")
+    if (
+        re.fullmatch(r"[0-9]{1,18}", cursor) is None
+        or re.fullmatch(r"[0-9]{1,2}", limit) is None
+        or not 0 <= int(cursor) <= 2147483647
+        or not 1 <= int(limit) <= 50
+    ):
+        raise ValueError("Invalid page cursor or limit.")
+    return int(cursor), int(limit)
+
+
+@api.get("/team")
+@api.get("/teams", defaults={"directory": True})
+def phone_team(directory=False):
+    from CTFd.plugins.kn1ghts.phone import directory_page, own_team
+    from CTFd.utils.config.visibility import accounts_visible, scores_visible
+
+    user = get_current_user()
+    if denied := phone_participant(user):
+        return failure(*denied)
+    if not directory:
+        return jsonify(success=True, data=own_team(user))
+    if not accounts_visible() or not scores_visible():
+        return failure(
+            403, "directory_unavailable", "The team directory is unavailable."
+        )
+    try:
+        cursor, limit = phone_page_args()
+    except ValueError as error:
+        return failure(422, "invalid_input", str(error))
+    return jsonify(success=True, data=directory_page(user, cursor, limit))
+
+
+@api.get("/announcements")
+def phone_inbox():
+    from CTFd.plugins.kn1ghts.announcements import inbox
+
+    user = get_current_user()
+    if denied := phone_participant(user):
+        return failure(*denied)
+    try:
+        cursor, limit = phone_page_args()
+    except ValueError as error:
+        return failure(422, "invalid_input", str(error))
+    return jsonify(success=True, data=inbox(user, cursor, limit))
+
+
+@api.post("/announcements/<int:announcement_id>/read")
+def read_announcement(announcement_id):
+    from CTFd.plugins.kn1ghts.announcements import mark_read
+
+    user = get_current_user()
+    if denied := phone_participant(user):
+        return failure(*denied)
+    if announcement_id > 2147483647:
+        return failure(404, "not_found", "Announcement not found.")
+    revision = request.json.get("revision")
+    if (
+        set(request.json) != {"revision"}
+        or type(revision) is not int
+        or not 1 <= revision <= 2147483647
+    ):
+        return failure(422, "invalid_input", "An announcement revision is required.")
+    try:
+        unread = mark_read(user, announcement_id, revision)
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Announcement not found.")
+    return jsonify(success=True, data={"read": True, "unread_count": unread})
+
+
+@api.post("/staff/announcements")
+def staff_announcement():
+    from sqlalchemy.exc import IntegrityError, OperationalError
+
+    from CTFd.plugins.kn1ghts.announcements import (
+        PublicationConflict,
+        find_replay,
+        publication_result,
+        submit_publication,
+    )
+
+    staff = get_current_user()
+    if staff.type != "admin":
+        return failure(403, "forbidden", "Staff access is required.")
+    try:
+        row = submit_publication(request.json, staff.id)
+        db.session.commit()
+    except ValueError as error:
+        db.session.rollback()
+        return failure(422, "invalid_input", str(error))
+    except LookupError:
+        db.session.rollback()
+        return failure(404, "not_found", "Announcement not found.")
+    except (PublicationConflict, IntegrityError, OperationalError) as error:
+        db.session.rollback()
+        if isinstance(error, OperationalError) and error.orig.args[0] not in (
+            1205,
+            1213,
+        ):
+            raise
+        try:
+            row, _ = find_replay(request.json, staff.id)
+        except PublicationConflict:
+            row = None
+        if row is None:
+            return failure(
+                409, "version_conflict", "Refresh and retry the announcement."
+            )
+    return jsonify(success=True, data=publication_result(row)), 201
