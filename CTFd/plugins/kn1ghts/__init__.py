@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from CTFd.models import db
+from CTFd.plugins import register_plugin_script
 from CTFd.plugins.kn1ghts.api import api
 from CTFd.plugins.kn1ghts.config import configure
 from CTFd.plugins.kn1ghts.models import RulesRevision
@@ -22,5 +25,11 @@ def load(app):
         app.cli.add_command(publish_rules)
         app.register_blueprint(api)
         app.register_blueprint(shell)
+        native_phone = "js/native-phone.js"
+        if (Path(shell.static_folder) / native_phone).is_file():
+            script = f"/kn1ghts/static/{native_phone}"
+            register_plugin_script(
+                script if app.config["APPLICATION_ROOT"] == "/" else script.lstrip("/")
+            )
         app.before_request(protect_participant_routes)
         app.after_request(protect_response)
