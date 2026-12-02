@@ -100,13 +100,13 @@
 }
 
 [data-focus="desk"] .scene-focus {
-  inset: 62% 42% 14% 30%;
+  inset: 57% 45% 25% 34%;
 }
 [data-focus="phone"] .scene-focus {
-  inset: 65% 21% 15% 63%;
+  inset: 58% 25% 27% 62%;
 }
 [data-focus="board"] .scene-focus {
-  inset: 12% 11% 54% 56%;
+  inset: 14% 8% 49% 62%;
 }
 
 .briefing-nav-preview {

@@ -9,7 +9,21 @@ const masthead = document.querySelector("[data-room-nav]");
 const shell = document.querySelector("[data-room-shell]");
 const art = document.querySelector("[data-scene-art]");
 const sourceLinks = new Map();
+let dossierModule;
 let current;
+
+function prepareDossier(view) {
+  const status = view.querySelector("[data-case-status]");
+  if (!status || dossierModule) return;
+  status.textContent = "Loading case files…";
+  dossierModule = import("./missions.js").catch(() => {
+    status.textContent =
+      "Case files could not be loaded. Refresh to try again.";
+    view
+      .querySelector("[data-refresh-cases]")
+      .addEventListener("click", () => location.reload(), { once: true });
+  });
+}
 
 function showRoute({ focus = false } = {}) {
   const hash = location.hash.slice(1);
@@ -22,11 +36,12 @@ function showRoute({ focus = false } = {}) {
   const restore =
     next === "room" && current !== "landing" ? sourceLinks.get(current) : null;
   for (const [key, view] of views) view.hidden = next !== key;
+  if (next === "missions") prepareDossier(views.get(next));
   for (const link of nav) {
     if (link.dataset.nav === next) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (focus || inRoom) {
+  if (next !== current && (focus || inRoom)) {
     const target = restore?.getClientRects().length
       ? restore
       : views.get(next).querySelector("h1");

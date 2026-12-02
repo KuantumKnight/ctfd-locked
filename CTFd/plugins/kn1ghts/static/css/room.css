@@ -11,7 +11,7 @@
   z-index: 2;
   top: 0;
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #514635;
 }
 .topbar {
   display: flex;
@@ -40,6 +40,10 @@
 .topbar a[aria-current="page"] {
   color: var(--brass);
 }
+.topbar a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
 .wordmark {
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -58,7 +62,8 @@
   position: relative;
   width: 100%;
   max-width: min(100%, 1240px, 125svh);
-  border: 1px solid var(--line);
+  margin-inline: auto;
+  border: 1px solid #594a37;
   border-radius: 4px;
   overflow: clip;
   background: var(--inset);
@@ -72,6 +77,22 @@
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
+  gap: 7px;
+  color: var(--ink);
+  background: #101419;
+  box-shadow: 0 4px 9px rgb(0 0 0 / 45%);
+  transition:
+    color var(--feedback),
+    border-color var(--feedback),
+    background-color var(--feedback);
+}
+
+.hotspot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
 }
 .hotspot:hover,
 .hotspot:focus-visible {
@@ -79,16 +100,16 @@
   background: var(--brass);
 }
 .desk {
-  left: 44%;
-  top: 75%;
+  left: 45%;
+  top: 73%;
 }
 .phone {
-  left: 69%;
-  top: 76%;
+  left: 68%;
+  top: 70%;
 }
 .board {
-  left: 73%;
-  top: 28%;
+  left: 77%;
+  top: 35%;
 }
 .room-panel {
   margin-top: 16px;
@@ -139,15 +160,20 @@
     display: grid;
     gap: 8px;
     padding: 12px;
+    border-top: 1px solid var(--line);
   }
   .hotspot {
     position: static;
     transform: none;
+    width: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .room-panel {
     animation: none;
+  }
+  .hotspot {
+    transition: none;
   }
 }

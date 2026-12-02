@@ -10,10 +10,17 @@
     <a class="action" href="{{ url_for('teams.private') }}" data-case-team hidden>Manage team</a>
   </div>
   <div class="case-layout" data-case-layout aria-busy="false">
-    <nav aria-label="Case files"><ul class="case-folders" data-case-folders></ul></nav>
-    <article class="case-paper" data-case-paper hidden>
-      <a href="#missions" class="case-index">Back to files</a>
-      <h2 tabindex="-1" data-case-title></h2>
+    <nav class="case-directory" aria-label="Case files">
+      <h2>File index</h2>
+      <ul class="case-folders" data-case-folders></ul>
+    </nav>
+    <article class="case-paper" data-case-paper aria-labelledby="case-document-title" hidden>
+      <header class="case-document-header">
+        <a href="#missions" class="case-index">Back to files</a>
+        <p class="case-classification">Agency confidential</p>
+        <h2 id="case-document-title" tabindex="-1" data-case-title></h2>
+        <p class="case-document-state" data-case-state></p>
+      </header>
       <div data-case-content></div>
       <section class="challenge-panel" data-challenge-panel data-nonce="{{ Session.nonce }}" data-native-url="{{ url_for('challenges.listing') }}" aria-labelledby="stage-title" hidden>
         <div class="challenge-actions"><button type="button" class="action" data-stage-close>Close stage file</button></div>
@@ -21,7 +28,7 @@
         <p data-stage-points></p>
         <p data-stage-description></p>
         <section hidden><h4>Permitted resources</h4><ul data-stage-resources></ul></section>
-        <section class="secure-resources" data-stage-locked aria-labelledby="secure-resources-title" hidden>
+        <section class="secure-resources" data-stage-locked data-url-root="{{ request.script_root }}" aria-labelledby="secure-resources-title" hidden>
           <h4 id="secure-resources-title">Secure resources</h4>
           <section class="secure-resource" data-locked-evidence hidden>
             <h5>Team evidence</h5>
@@ -43,6 +50,7 @@
             <div data-locked-instructions hidden></div>
           </section>
           <p role="status" data-locked-feedback></p>
+          <a class="action" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', _anchor='missions')) }}" data-locked-login hidden>Sign in again</a>
           <button type="button" class="action" data-locked-refresh hidden>Refresh resources</button>
         </section>
         <form data-stage-form hidden>
