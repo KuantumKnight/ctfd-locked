@@ -318,7 +318,10 @@ def main():
         lambda: api(clients[0], args.base, path), lambda row: row["status"] == "stopped"
     )
     assert api(admin, args.base, "/locked/records") == []
-    from scripts.locked_event_stream_smoke import verify_event_streams
+    if __package__:
+        from .locked_event_stream_smoke import verify_event_streams
+    else:
+        from locked_event_stream_smoke import verify_event_streams
 
     verify_event_streams(admin, args.base, args.ca, api, wait_for)
     print(
