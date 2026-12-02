@@ -64,7 +64,7 @@ LOCKED_CLIENT_KEY=/etc/locked/tls/platform-client.key
 LOCKED_WEBHOOK_HOSTS=hooks.slack.com,discord.com
 ```
 
-Platform Compose defaults to the `gevent` worker class because long-lived event requests can starve synchronous thread workers. Override `WORKERS` per host sizing (for example, a 4-vCPU host may choose a higher worker count after load testing).
+Development and production Compose both default to Gunicorn `gevent` with Redis. The authenticated `/events` route flushes immediately through Nginx and uses the existing five-second heartbeat. With two single-threaded `gthread` workers, two long-lived streams can exhaust request capacity even when Redis and Nginx remain healthy. The manual **Locked integration** full-stack job runs six authenticated streams alongside ordinary API requests, tests Redis delivery, and reconnects after restarting the platform container. Override `WORKERS` per host sizing (for example, a 4-vCPU host may choose a higher worker count after load testing).
 
 Runner environment additions:
 
