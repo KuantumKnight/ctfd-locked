@@ -10,6 +10,8 @@
     <script type="module" src="{{ url_for('kn1ghts.static', filename='js/bootstrap.js') }}"></script>
     <script type="module" src="{{ url_for('kn1ghts.static', filename='js/room.js') }}"></script>
     {% if authed() %}
+    <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/phone.css') }}" />
+    <script type="module" src="{{ url_for('kn1ghts.static', filename='js/phone.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/dossier.css') }}" />
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/challenge.css') }}" />
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/resources.css') }}" />

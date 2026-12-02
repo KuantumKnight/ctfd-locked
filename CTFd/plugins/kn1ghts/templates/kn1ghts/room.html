@@ -22,11 +22,15 @@
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
 {% endif %}
+{% if authed() %}
+{% include "kn1ghts/phone.html" %}
+{% else %}
 <section class="room-panel" data-room-view="phone" hidden>
   <h1 tabindex="-1">Spy phone</h1>
   <p>Preview only. The phone will show agency updates and team messages.</p>
   <a class="action" href="#room" data-return>Back to room</a>
 </section>
+{% endif %}
 <section class="room-panel" data-room-view="board" hidden>
   <h1 tabindex="-1">Wanted board</h1>
   <p>Preview only. Reviewed Fair Play records will appear here.</p>
