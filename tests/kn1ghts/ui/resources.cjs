@@ -24,6 +24,7 @@ async function fixture(page, markup, protocol) {
   let ticketRequests = 0;
   let gatewayPosts = 0;
   let revoke = false;
+  let busyResponse = protocol === "web";
   const reads = [];
   await mockPage(page, markup, (route, endpoint) => {
     switch (endpoint) {
@@ -74,6 +75,14 @@ async function fixture(page, markup, protocol) {
       assert.equal(req.headers()["csrf-token"], "ui-fixture-nonce");
     switch (endpoint) {
       case "challenges/" + stageId + "/artifact":
+        if (busyResponse) {
+          busyResponse = false;
+          return route.fulfill({
+            status: 503,
+            headers: { "Retry-After": "2" },
+            json: { success: false },
+          });
+        }
         if (req.method() === "POST") evidence = "queued";
         return success(route, {
           status: evidence,
@@ -171,6 +180,19 @@ async function run() {
       const byButton = (name) =>
         resources.getByRole("button", { name, exact: true });
       const refresh = byButton("Refresh resources");
+      if (protocol === "web") {
+        await resources
+          .getByText("Evidence status could not be checked.")
+          .waitFor();
+        const beforeRefresh = server.reads.length;
+        await refresh.click();
+        await resources
+          .getByText(/Resource service is temporarily busy/)
+          .waitFor();
+        assert.equal(server.reads.length, beforeRefresh);
+        await page.waitForTimeout(2100);
+        await refresh.click();
+      }
       await byButton("Request evidence").focus();
       await page.keyboard.press("Enter");
       await resources.getByText("Evidence generation queued…").waitFor();

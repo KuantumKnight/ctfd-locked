@@ -13,7 +13,6 @@
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/dossier.css') }}" />
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/challenge.css') }}" />
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/resources.css') }}" />
-    <script type="module" src="{{ url_for('kn1ghts.static', filename='js/missions.js') }}"></script>
     {% endif %}
     {% if authed() and kn1ghts_onboarding|default(false) %}
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/onboarding.css') }}" />

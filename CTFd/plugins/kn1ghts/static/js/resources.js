@@ -20,8 +20,22 @@ const instanceStates = {
 };
 const denied = (error) => [401, 403, 404, 410].includes(error.status);
 
+function obeyRetryAfter(session, error) {
+  const value = error.retryAfter;
+  if (!value || ![429, 503].includes(error.status)) return;
+  const delay = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  if (Number.isFinite(delay) && delay > 0) {
+    session.retryUntil = Math.max(
+      session.retryUntil,
+      performance.now() + delay,
+    );
+  }
+}
+
 async function lockedRequest(path, session, mutate = false) {
-  const response = await fetch("/api/v1/locked/" + path, {
+  const response = await fetch(session.urlRoot + "/api/v1/locked/" + path, {
     method: mutate ? "POST" : "GET",
     credentials: "same-origin",
     cache: "no-store",
@@ -40,19 +54,22 @@ async function lockedRequest(path, session, mutate = false) {
   if (!response.ok || payload?.success !== true || !payload.data) {
     throw Object.assign(new Error("Resource request failed"), {
       status: response.status,
+      retryAfter: response.headers.get("Retry-After"),
     });
   }
   return { data: payload.data, now: Date.parse(response.headers.get("Date")) };
 }
 
-function downloadUrl(raw) {
+function downloadUrl(raw, urlRoot) {
   if (typeof raw !== "string") return null;
-  const candidate = new URL(raw, location.origin);
+  const path = raw.startsWith("/api/v1/locked/") ? urlRoot + raw : raw;
+  const candidate = new URL(path, location.origin);
   return candidate.origin === location.origin &&
     !candidate.username &&
     !candidate.password &&
+    candidate.pathname.startsWith(urlRoot + "/api/v1/locked/") &&
     /^\/api\/v1\/locked\/artifacts\/[1-9]\d*\/download$/.test(
-      candidate.pathname,
+      candidate.pathname.slice(urlRoot.length),
     )
     ? candidate.href
     : null;
@@ -121,6 +138,7 @@ export function mountResources(root) {
   const lease = find("lease");
   const instructions = find("instructions");
   const feedback = find("feedback");
+  const login = find("login");
   const controls = [request, download, start, stop, connect, refresh];
   let scope;
 
@@ -142,6 +160,7 @@ export function mountResources(root) {
         "";
     lease.textContent = "";
     lease.hidden = true;
+    login.hidden = true;
     for (const control of controls) control.hidden = true;
     clearConnection();
   }
@@ -215,7 +234,7 @@ export function mountResources(root) {
           throw new Error("Unknown evidence status");
         session.artifact = {
           status: data.status,
-          url: downloadUrl(data.download),
+          url: downloadUrl(data.download, session.urlRoot),
         };
         if (data.status === "ready" && !session.artifact.url)
           throw new Error("Missing evidence link");
@@ -252,6 +271,8 @@ export function mountResources(root) {
       }
     } catch (error) {
       if (scope !== session) return;
+      obeyRetryAfter(session, error);
+      if (error.status === 401) login.hidden = false;
       session[key] = { status: denied(error) ? "revoked" : "unconfirmed" };
       if (key === "instance") {
         clearConnection();
@@ -264,7 +285,11 @@ export function mountResources(root) {
 
   async function read(session) {
     session.readFailed = false;
+    login.hidden = true;
     await Promise.all(session.kinds.map((kind) => status(session, kind)));
+    session.pollFailures = session.readFailed ? session.pollFailures + 1 : 0;
+    session.nextPoll =
+      performance.now() + Math.min(60000, 8000 * 2 ** session.pollFailures);
     if (scope === session && session.readFailed && !feedback.textContent) {
       feedback.textContent =
         "Some resource statuses could not be checked. Refresh to try again.";
@@ -277,6 +302,12 @@ export function mountResources(root) {
   ) {
     const session = scope;
     if (!session || session.busy) return;
+    if (performance.now() < session.retryUntil) {
+      if (userAction)
+        feedback.textContent =
+          "Resource service is temporarily busy. Try refreshing shortly.";
+      return;
+    }
     const focused = userAction ? document.activeElement : null;
     session.busy = true;
     if (userAction) feedback.textContent = "";
@@ -285,12 +316,21 @@ export function mountResources(root) {
       await operation(session);
     } catch (error) {
       if (scope !== session) return;
+      obeyRetryAfter(session, error);
       feedback.textContent = denied(error)
         ? "That resource is no longer available. Checking your current access…"
         : "The request could not be confirmed. Check the current status before trying again.";
       clearConnection();
     } finally {
-      if (scope === session && refreshAfter) await read(session);
+      if (scope === session && refreshAfter) {
+        if (performance.now() >= session.retryUntil) await read(session);
+        else {
+          for (const kind of session.kinds)
+            session[kind] = { status: "unconfirmed" };
+          lease.hidden = true;
+          lease.textContent = "";
+        }
+      }
       if (scope === session) {
         session.busy = false;
         render(session);
@@ -321,6 +361,7 @@ export function mountResources(root) {
       session.artifact = null;
       throw Object.assign(new Error("Download refused"), {
         status: response.status,
+        retryAfter: response.headers.get("Retry-After"),
       });
     }
     const blob = await response.blob();
@@ -362,6 +403,7 @@ export function mountResources(root) {
       command.textContent =
         "python -m runner.cli --platform " +
         location.origin +
+        session.urlRoot +
         " --gateway " +
         gateway +
         " --instance " +
@@ -422,9 +464,12 @@ export function mountResources(root) {
       kinds,
       protocol,
       nonce,
+      urlRoot: root.dataset.urlRoot || "",
       controller,
       signal: controller.signal,
-      ticks: 0,
+      retryUntil: 0,
+      nextPoll: 0,
+      pollFailures: 0,
     };
     scope = session;
     root.hidden = false;
@@ -436,7 +481,7 @@ export function mountResources(root) {
       if (scope !== session) return;
       const live = expireClock(session);
       if (!live) connect.hidden = true;
-      if (++session.ticks % 8 === 0)
+      if (performance.now() >= Math.max(session.nextPoll, session.retryUntil))
         void run(read, { refreshAfter: false, userAction: false });
     }, 1000);
   }
