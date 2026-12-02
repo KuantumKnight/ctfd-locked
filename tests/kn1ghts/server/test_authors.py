@@ -5,9 +5,11 @@ from datetime import datetime, timedelta, timezone
 from threading import Barrier
 
 from CTFd.models import Flags, Solves, Teams, Users, db
+from CTFd.plugins.kn1ghts.authors import get_draft
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
     AuthorAudit,
+    AuthorDraft,
     DossierAsset,
     MissionRevision,
     WaveCommand,
@@ -264,6 +266,18 @@ def test_concurrent_and_stale_draft_updates(event_app):
         assert (
             AuthorAudit.query.filter_by(draft_id=row["id"], action="save").count() == 1
         )
+
+    if not app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        with app.app_context():
+            snapshot = db.session.get(AuthorDraft, row["id"])
+            changed = {**manifest(ids), "title": "Current locked draft"}
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                updated = pool.submit(
+                    save, two, {"id": row["id"], "version": snapshot.version}, changed
+                ).result(timeout=15)
+            locked = get_draft(row["id"], user_id, lock=True)
+            assert locked.version == updated["version"]
+            assert locked.manifest["title"] == changed["title"]
 
 
 def test_operator_publication_live_impact_withdrawal_and_rollback(

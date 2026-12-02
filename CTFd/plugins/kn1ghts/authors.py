@@ -1,6 +1,7 @@
 import re
 
 from flask import abort
+from sqlalchemy.orm import undefer
 
 from CTFd.models import Challenges, Solves, Users, db
 from CTFd.plugins.kn1ghts.author_manifest import manifest_digest, validate_manifest
@@ -86,7 +87,11 @@ def get_draft(draft_id, actor_id=None, *, lock=False):
         if not query.with_entities(AuthorDraft.id).first():
             abort(404)
         lock_row(db.session, AuthorDraft.__table__, draft_id)
-        query = query.populate_existing().with_for_update()
+        query = (
+            query.options(undefer(AuthorDraft.manifest))
+            .populate_existing()
+            .with_for_update()
+        )
     return query.first_or_404()
 
 
