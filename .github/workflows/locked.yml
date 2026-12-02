@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   platform:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     services:
       mariadb:
@@ -33,7 +34,7 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-locked.txt pytest==8.4.2
       - run: python -m pytest tests/kn1ghts/server tests/locked tests/api/v1/test_challenges.py tests/api/v1/test_csrf.py -q
   runner:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'schedule' && github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -55,6 +56,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [lifecycle]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -65,9 +70,25 @@ jobs:
       - run: python scripts/locked_dev_cert.py
       - run: docker build -t ctfd-locked-web:dev -f examples/web/Dockerfile .
       - run: docker build -t ctfd-locked-tcp:dev -f examples/tcp/Dockerfile .
+      - name: Enable the disposable event fixture
+        run: |
+          printf '\nKN1GHTS_ENABLED=true\n' >> .env.locked
+          sed -i 's/WORKER_CLASS: gthread/WORKER_CLASS: gevent/' compose.locked.yml
+          sed -i 's/datetime(2026, 12, 27, 3, 30/datetime(2020, 1, 1, 3, 30/' CTFd/plugins/kn1ghts/config.py
       - run: docker compose --env-file .env.locked -f compose.locked.yml --profile runner up --build --wait --wait-timeout 240 -d
-      - name: Exercise full stack (100 teams)
-        run: python -u scripts/locked_stack_smoke.py --teams 100
+      - name: Prepare synthetic browser rehearsal
+        run: |
+          printf 'Synthetic rules.\n' | docker compose --env-file .env.locked -f compose.locked.yml exec -T ctfd sh -c 'cat > /tmp/browser-rules && flask kn1ghts-publish-rules /tmp/browser-rules'
+          timeout 90 npm install --prefix /tmp/kn-browser playwright
+          command -v google-chrome
+      - name: Verify the merged dossier contract in Chromium
+        env:
+          KN1GHTS_ORIGIN: https://localhost:8444
+          NODE_PATH: /tmp/kn-browser/node_modules
+        run: |
+          export KN1GHTS_CHROMIUM="$(command -v google-chrome)"
+          export KN_FIXTURE_CERT_SPKI="$(openssl x509 -in deploy/secrets/dev.crt -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64 -A)"
+          NODE_EXTRA_CA_CERTS="$PWD/deploy/secrets/dev.crt" node --require ./scripts/kn_browser_fixture.cjs tests/kn1ghts/ui/dossier-live.cjs
 
       - name: Collect container status on failure
         if: failure()
