@@ -4,6 +4,7 @@ import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from time import monotonic
 
 import requests
 
@@ -17,13 +18,15 @@ def open_stream(client, base):
     )
     response.raise_for_status()
     assert response.headers["Content-Type"].startswith("text/event-stream")
+    assert response.headers["Cache-Control"] == "no-store"
     chunks = response.iter_lines(chunk_size=1)
     assert next(chunks) == b"event:ping"
     return response, chunks
 
 
 def read_notification(lines):
-    for _ in range(100):
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
         if next(lines) == b"event:notification":
             return next(lines)
     raise AssertionError("Notification was not delivered")
@@ -43,8 +46,18 @@ def verify_event_streams(admin, base, ca, api, wait_for):
     count = 2 if expect_starvation else 6
     with ExitStack() as stack:
         lines = []
+        baseline = admin.get(base + "/api/v1/users/me", timeout=5)
+        assert baseline.status_code == 200
         for _ in range(count):
-            response, stream = open_stream(admin, base)
+            try:
+                response, stream = open_stream(admin, base)
+            except requests.Timeout:
+                if not expect_starvation or not lines:
+                    raise
+                print(
+                    "gthread reproduction: the API was healthy before streaming, then a competing stream timed out with a live stream open."
+                )
+                return
             stack.callback(response.close)
             lines.append(stream)
         if expect_starvation:
