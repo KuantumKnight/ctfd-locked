@@ -14,7 +14,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/07-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-07-02 — Phone team and directory tabs [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-07-03 — Announcements and reads [Developer A]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/07-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-07-04 — Inbox and notification badges [Developer B]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-07-05 — Staff announcement UI and integrated demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-06 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/07-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 
