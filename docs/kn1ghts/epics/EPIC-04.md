@@ -14,7 +14,7 @@ Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-04-02 — Native attempt integration [Developer A]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-04-03 — Challenge view and submit [Developer B]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/04-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-04-04 — Native route coverage [Developer A]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/04-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-04-05 — Native and immersive parity demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-03 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/04-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 

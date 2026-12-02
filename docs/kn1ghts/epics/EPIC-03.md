@@ -14,7 +14,7 @@ Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-03-02 — Atomic schedule/publication [Developer A]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-03-03 — Sealed and released case list [Developer B]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/03-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-03-04 — Shared policy and projections [Developer A]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/03-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-03-05 — Staff wave prototype and live demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-02 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/03-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 
