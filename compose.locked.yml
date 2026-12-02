@@ -7,7 +7,7 @@ x-platform: &platform
     REDIS_URL: redis://cache:6379
     LOCKED_RUNNER_URL: http://172.30.250.1:9002
     LOCKED_ARTIFACT_ROOT: /var/locked/artifacts
-    WORKER_CLASS: gthread
+    WORKER_CLASS: ${WORKER_CLASS:-gevent}
     WORKERS: 2
     REVERSE_PROXY: '1'
   volumes:

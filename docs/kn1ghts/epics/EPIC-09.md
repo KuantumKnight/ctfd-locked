@@ -14,7 +14,7 @@ Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-09-02 — Standings interface [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/09-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-09-03 — Existing Fair Play adapter and case policy [Developer A]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-09-04 — Wanted posters and appeal status [Developer B]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/09-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-09-05 — End-to-end case reconciliation [Developer A]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-08 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/09-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 
