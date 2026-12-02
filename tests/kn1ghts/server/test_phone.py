@@ -134,3 +134,230 @@ def test_directory_limits_freeze_and_session_expiry(phone):
         assert renewed.get(API + "/team").status_code == 200
     with freeze_time(now + timedelta(seconds=31)):
         assert renewed.get(API + "/team").status_code == 401
+
+
+def announcement(key, **changes):
+    return {
+        "command_key": key,
+        "audience": "all",
+        "severity": "info",
+        "title": "Synthetic briefing",
+        "body": "Check the updates.",
+        **changes,
+    }
+
+
+def test_announcements_audience_schedule_reads_and_replacements(phone, monkeypatch):
+    from CTFd.plugins.kn1ghts.models import AnnouncementRead, AnnouncementRevision
+    from CTFd.plugins.locked.models import Event
+
+    app, clients, revision = phone
+    alpha, beta = (clients[name] for name in ("alpha", "beta"))
+    path = API + "/announcements"
+    staff = login_as_user(app, name="admin")
+    now = [datetime(2030, 1, 1)]
+    monkeypatch.setattr("CTFd.plugins.kn1ghts.announcements.clock", lambda: now[0])
+
+    def reject_stream(*args, **kwargs):
+        pytest.fail("Announcement content must stay out of the global event stream")
+
+    monkeypatch.setattr(app.events_manager, "publish", reject_stream)
+    assert app.test_client().get(path).status_code == 401
+    assert alpha.get(path).json["error"]["code"] == "rules_required"
+    assert mutate(alpha, "/staff/announcements", announcement("bad")).status_code == 403
+    enroll(app, clients, revision, "alpha", "beta")
+    with app.app_context():
+        team_id = Teams.query.filter_by(name="Alpha").one().id
+    scheduled = announcement(
+        "targeted",
+        audience="team",
+        team_id=team_id,
+        published_at="2030-01-01T05:31:00+05:30",
+        expires_at="2030-01-01T00:02:00Z",
+        severity="warning",
+        body='<script>discard()</script><a href="javascript:void(0)">Private marker</a>',
+        link="/kn1ghts/#missions/secret-fixture",
+    )
+    future = mutate(staff, "/staff/announcements", scheduled)
+    assert future.status_code == 201
+    record = future.json["data"]
+    assert record["state"] == "scheduled"
+    assert record["published_at"] == "2030-01-01T00:01:00Z"
+    assert alpha.get(path).json["data"]["unread_count"] == 0
+    assert beta.get(path).json["data"]["items"] == []
+    now[0] += timedelta(minutes=1)
+    assert alpha.get(path).json["data"] == {
+        "items": [
+            {
+                "id": record["id"],
+                "revision": 1,
+                "title": "Synthetic briefing",
+                "body": "Private marker",
+                "severity": "warning",
+                "published_at": "2030-01-01T00:01:00Z",
+                "expires_at": "2030-01-01T00:02:00Z",
+                "read": False,
+            }
+        ],
+        "unread_count": 1,
+        "next_cursor": None,
+    }
+    read_route = f"/announcements/{record['id']}/read"
+    assert mutate(beta, read_route, {"revision": 1}).status_code == 404
+    assert mutate(alpha, read_route, {"revision": 1}).json["data"] == {
+        "read": True,
+        "unread_count": 0,
+    }
+    assert mutate(alpha, read_route, {"revision": 1}).status_code == 200
+    with app.app_context():
+        assert AnnouncementRead.query.count() == 1
+    restored = login_as_user(app, name="alpha")
+    assert (
+        mutate(restored, "/preferences", {"mode": "native"}, method="PATCH").status_code
+        == 200
+    )
+    assert restored.get(path).json["data"]["items"][0]["read"] is True
+    assert restored.get(path).cache_control.no_store
+    assert beta.get(path).json["data"]["unread_count"] == 0
+    now[0] += timedelta(minutes=1)
+    assert alpha.get(path).json["data"]["items"] == []
+    assert mutate(alpha, read_route, {"revision": 1}).status_code == 404
+    revised = announcement(
+        "replacement",
+        announcement_id=record["id"],
+        expected_revision=1,
+        link="/challenges",
+    )
+    assert mutate(staff, "/staff/announcements", revised).json["data"]["revision"] == 2
+    assert beta.get(path).json["data"]["items"][0]["link"] == "/challenges"
+    assert beta.get(path).json["data"]["unread_count"] == 1
+    assert mutate(alpha, read_route, {"revision": 1}).status_code == 404
+    assert mutate(staff, "/staff/announcements", revised).json["data"]["revision"] == 2
+    assert (
+        mutate(
+            staff, "/staff/announcements", {**revised, "body": "Different retry"}
+        ).status_code
+        == 409
+    )
+    scheduled_replacement = announcement(
+        "private-replacement",
+        announcement_id=record["id"],
+        expected_revision=2,
+        audience="team",
+        team_id=team_id,
+        published_at="2030-01-01T00:03:00Z",
+        expires_at="2030-01-01T00:04:00Z",
+    )
+    assert (
+        mutate(staff, "/staff/announcements", scheduled_replacement).status_code == 201
+    )
+    assert beta.get(path).json["data"]["items"][0]["revision"] == 2
+    now[0] += timedelta(minutes=1)
+    assert alpha.get(path).json["data"]["items"][0]["revision"] == 3
+    assert beta.get(path).json["data"]["items"] == []
+    now[0] += timedelta(minutes=1)
+    assert (
+        alpha.get(path).json["data"]["items"]
+        == beta.get(path).json["data"]["items"]
+        == []
+    )
+    with app.app_context():
+        assert (
+            AnnouncementRevision.query.count()
+            == Event.query.filter_by(kind="announcement.published").count()
+            == 3
+        )
+
+
+def test_inbox_pagination_validation_and_membership_change(phone):
+    app, clients, revision = phone
+    staff, alpha = login_as_user(app, name="admin"), clients["alpha"]
+    enroll(app, clients, revision, "alpha")
+    with app.app_context():
+        alpha_team = Teams.query.filter_by(name="Alpha").one().id
+        beta_team = Teams.query.filter_by(name="Beta").one().id
+    route = "/staff/announcements"
+    for fields in (
+        {"link": "javascript:void(0)"},
+        {"link": "//example.test"},
+        {"link": "/files/private"},
+        {"published_at": "2030-01-01T00:00:00"},
+        {"severity": "unexpected"},
+        {"audience": "team", "team_id": 99999},
+        {"body": "<script>discard()</script>"},
+    ):
+        assert mutate(staff, route, announcement("unsafe", **fields)).status_code == 422
+    public = mutate(staff, route, announcement("public")).json["data"]
+    private = mutate(
+        staff, route, announcement("private", audience="team", team_id=alpha_team)
+    ).json["data"]
+    path = API + "/announcements?limit=1"
+    page = alpha.get(path).json["data"]
+    assert [item["id"] for item in page["items"]] == [private["id"]]
+    assert page["unread_count"] == 2
+    assert (
+        alpha.get(path + "&cursor=" + page["next_cursor"]).json["data"]["items"][0][
+            "id"
+        ]
+        == public["id"]
+    )
+    with app.app_context():
+        Users.query.filter_by(name="alpha").one().team_id = beta_team
+        db.session.commit()
+    assert alpha.get(path).json["data"]["unread_count"] == 1
+    assert (
+        mutate(
+            alpha, f"/announcements/{private['id']}/read", {"revision": 1}
+        ).status_code
+        == 404
+    )
+
+
+def test_concurrent_publication_and_acknowledgement(phone):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from CTFd.plugins.kn1ghts.models import AnnouncementRead, AnnouncementRevision
+
+    app, clients, revision = phone
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        pytest.skip("MariaDB transaction regression")
+    enroll(app, clients, revision, "alpha")
+    staff = [login_as_user(app, name="admin") for _ in range(2)]
+    participant = [login_as_user(app, name="alpha") for _ in range(2)]
+
+    def race(clients, path, bodies):
+        barrier = Barrier(2)
+
+        def send(client_body):
+            client, body = client_body
+            barrier.wait(timeout=5)
+            return mutate(client, path, body)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            return list(pool.map(send, zip(clients, bodies)))
+
+    route = "/staff/announcements"
+    same = announcement("same-create")
+    results = race(staff, route, [same, same])
+    assert [item.status_code for item in results] == [201, 201]
+    identity = results[0].json["data"]["id"]
+    assert results[1].json["data"]["id"] == identity
+    results = race(
+        staff,
+        route,
+        [
+            announcement(
+                f"competing-{index}", announcement_id=identity, expected_revision=1
+            )
+            for index in range(2)
+        ],
+    )
+    assert sorted(item.status_code for item in results) == [201, 409]
+    results = race(
+        participant, f"/announcements/{identity}/read", [{"revision": 2}] * 2
+    )
+    assert [item.status_code for item in results] == [200, 200]
+    with app.app_context():
+        assert AnnouncementRevision.query.count() == 2
+        assert AnnouncementRead.query.count() == 1

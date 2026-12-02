@@ -159,3 +159,47 @@ class AttemptCommand(db.Model):
     )
     outcome = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class Announcement(db.Model):
+    __tablename__ = "kn_announcement"
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class AnnouncementRevision(db.Model):
+    __tablename__ = "kn_announcement_revision"
+
+    id = db.Column(db.Integer, primary_key=True)
+    announcement_id = db.Column(
+        db.Integer, db.ForeignKey("kn_announcement.id"), nullable=False
+    )
+    revision = db.Column(db.Integer, nullable=False)
+    actor_id = db.Column(db.Integer, nullable=False)
+    command_key = db.Column(db.String(80), nullable=False)
+    request_digest = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False)
+    published_at = db.Column(db.DateTime, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime)
+    audience = db.Column(db.String(4), nullable=False)
+    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="SET NULL"))
+    severity = db.Column(db.String(10), nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    link = db.Column(db.String(120))
+    __table_args__ = (
+        db.UniqueConstraint("announcement_id", "revision"),
+        db.UniqueConstraint("actor_id", "command_key"),
+    )
+
+
+class AnnouncementRead(db.Model):
+    __tablename__ = "kn_announcement_read"
+
+    revision_id = db.Column(
+        db.Integer, db.ForeignKey("kn_announcement_revision.id"), primary_key=True
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    read_at = db.Column(db.DateTime, nullable=False)
