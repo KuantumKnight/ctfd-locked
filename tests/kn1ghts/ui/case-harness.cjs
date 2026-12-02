@@ -51,6 +51,9 @@ async function mockPage(page, markup, api) {
         },
       });
     }
+    if (pathname === "/api/v1/kn1ghts/announcements") {
+      return success(route, { items: [], unread_count: 0, next_cursor: null });
+    }
     if (pathname.startsWith("/api/v1/kn1ghts/")) {
       return api(
         route,

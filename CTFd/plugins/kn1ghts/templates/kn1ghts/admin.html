@@ -7,12 +7,16 @@
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/waves.css') }}" />
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/waves.js') }}"></script>
+  <script type="module" src="{{ url_for('kn1ghts.static', filename='js/announcements.js') }}"></script>
 </head>
 <body>
   <main class="wave-console" data-wave-console data-nonce="{{ Session.nonce }}">
     <header class="wave-header">
       <div><p class="eyebrow">Staff operations</p><h1>Wave control</h1></div>
-      <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
+      <div class="announcement-actions">
+        <a class="action" href="#announcement-console">Announcements</a>
+        <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
+      </div>
     </header>
     <p role="status" data-wave-status></p>
     <button class="action" type="button" data-wave-refresh>Refresh waves</button>
@@ -52,6 +56,67 @@
         <div data-wave-preview-results></div>
       </section>
     </div>
+    <section class="wave-panel announcement-console" id="announcement-console" aria-labelledby="announcement-heading" data-announcement-console>
+      <h2 id="announcement-heading">Agency announcements</h2>
+      <p role="status" data-announcement-status></p>
+      <form data-announcement-form>
+        <label for="announcement-title">Title</label>
+        <input id="announcement-title" name="title" maxlength="160" required />
+        <label for="announcement-body">Message</label>
+        <textarea id="announcement-body" name="body" rows="5" maxlength="8000" required></textarea>
+        <div class="announcement-fields">
+          <div>
+            <label for="announcement-severity">Severity</label>
+            <select id="announcement-severity" name="severity">
+              <option value="info">Info</option>
+              <option value="warning">Warning</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+          <div>
+            <label for="announcement-audience">Audience</label>
+            <select id="announcement-audience" name="audience">
+              <option value="all">All eligible participants</option>
+              <option value="team">Specific team</option>
+            </select>
+          </div>
+        </div>
+        <div data-announcement-team hidden>
+          <label for="announcement-team">Team ID</label>
+          <input id="announcement-team" name="team_id" type="number" min="1" max="2147483647" step="1" disabled />
+        </div>
+        <label for="announcement-timing">Publication</label>
+        <select id="announcement-timing" name="timing">
+          <option value="immediate">Immediately</option>
+          <option value="scheduled">Schedule</option>
+        </select>
+        <div data-announcement-schedule hidden>
+          <label for="announcement-publish">Publication time (IST)</label>
+          <input id="announcement-publish" name="published_at" type="datetime-local" step="1" disabled />
+        </div>
+        <label for="announcement-expiry">Expiration time (IST, optional)</label>
+        <input id="announcement-expiry" name="expires_at" type="datetime-local" step="1" />
+        <label for="announcement-link">Authorized link (optional)</label>
+        <input id="announcement-link" name="link" maxlength="100" autocomplete="off" aria-describedby="announcement-link-help" />
+        <p id="announcement-link-help">Use /challenges, /teams, or a mission path such as /kn1ghts/#missions/case-name.</p>
+        <button class="action primary" type="submit">Preview announcement</button>
+      </form>
+      <section data-announcement-preview aria-labelledby="announcement-preview-heading" hidden>
+        <h3 id="announcement-preview-heading" tabindex="-1">Review announcement</h3>
+        <dl class="wave-meta" data-announcement-preview-meta></dl>
+        <h4 data-announcement-preview-title></h4>
+        <p class="announcement-copy" data-announcement-preview-body></p>
+        <div class="announcement-actions">
+          <button class="action primary" type="button" data-announcement-confirm>Confirm publication</button>
+          <button class="action" type="button" data-announcement-edit>Edit draft</button>
+        </div>
+      </section>
+      <section data-announcement-result aria-labelledby="announcement-result-heading" hidden>
+        <h3 id="announcement-result-heading" tabindex="-1">Publication result</h3>
+        <p data-announcement-result-text></p>
+        <button class="action" type="button" data-announcement-new>New announcement</button>
+      </section>
+    </section>
   </main>
 </body>
 </html>
