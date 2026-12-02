@@ -82,10 +82,16 @@ def mission_rows():
         .join(
             MissionRevision,
             (MissionRevision.mission_id == Mission.id)
-            & (MissionRevision.revision_no == latest.c.number),
+            & (
+                MissionRevision.revision_no
+                == db.func.coalesce(Mission.active_revision_no, latest.c.number)
+            ),
         )
         .join(Wave, Wave.id == Mission.wave_id)
-        .filter(Wave.status.in_(("draft", "scheduled", "published")))
+        .filter(
+            Wave.status.in_(("draft", "scheduled", "published")),
+            db.or_(Mission.author_managed.is_(False), Wave.status != "draft"),
+        )
     )
 
 

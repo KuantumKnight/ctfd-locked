@@ -1,11 +1,14 @@
 from CTFd.models import db
 from CTFd.plugins.kn1ghts.api import api
+from CTFd.plugins.kn1ghts.author_routes import author_api
 from CTFd.plugins.kn1ghts.config import configure
 from CTFd.plugins.kn1ghts.models import RulesRevision
 from CTFd.plugins.kn1ghts.onboarding import active_rules, publish_rules
 from CTFd.plugins.kn1ghts.policy import protect_participant_routes, protect_response
 from CTFd.plugins.kn1ghts.projections import shell
 from CTFd.plugins.migrations import upgrade
+
+api.register_blueprint(author_api)
 
 
 def load(app):

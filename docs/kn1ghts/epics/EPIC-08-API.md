@@ -82,7 +82,7 @@ Anonymous preview returns `{"persona":"anonymous","mission":null}`. Sealed previ
 
 Every staff command requires a reason. `reject` returns a submission for editing. `approve` requires `wave_id` (null to create a wave), plus `expected_wave_version` when selecting a wave. Existing missions keep their wave. Approval freezes a revision. Publish or schedule the initial revision using the existing staff wave command endpoint. A live wave uses `activate` with `revision_id` and `expected_wave_version`; activation preserves the stage order and accepted solves. `withdraw` requires `expected_wave_version` and withdraws this mission. `rollback` requires a previously published `revision_id` and `expected_wave_version`, and can restore a withdrawn mission in a published wave. Wave-wide withdrawal remains available through the existing wave command. Staff detail includes `wave_id`, `wave_version`, `active_revision_id`, `revisions` entries with `id,number,digest,published_at`, and `history` entries with `action,actor_id,created_at,details`.
 
-401 requires sign-in, 403 indicates missing author/operator permission, 404 is opaque for drafts outside the caller's scope, and 409 indicates stale versions, workflow or publication conflicts. A 422 manifest response adds field-specific errors:
+Requests can be up to 5 MiB. Larger requests return 413. 401 requires sign-in, 403 indicates missing author/operator permission, 404 is opaque for drafts outside the caller's scope, and 409 indicates stale versions, workflow or publication conflicts. A 422 manifest response adds field-specific errors:
 
 ```json
 {
