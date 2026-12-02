@@ -23,4 +23,8 @@ def subscribe():
     # Close the db session to avoid OperationalError with MySQL connection errors
     db.session.close()
 
-    return Response(gen(), mimetype="text/event-stream")
+    return Response(
+        gen(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

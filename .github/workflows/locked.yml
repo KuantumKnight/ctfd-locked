@@ -67,7 +67,7 @@ jobs:
       - run: docker build -t ctfd-locked-tcp:dev -f examples/tcp/Dockerfile .
       - run: docker compose --env-file .env.locked -f compose.locked.yml --profile runner up --build --wait --wait-timeout 240 -d
       - name: Exercise full stack (100 teams)
-        run: python -u scripts/locked_stack_smoke.py --teams 100
+        run: python -u -m scripts.locked_stack_smoke --teams 100
 
       - name: Collect container status on failure
         if: failure()
