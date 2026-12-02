@@ -10,7 +10,17 @@ const shell = document.querySelector("[data-room-shell]");
 const art = document.querySelector("[data-scene-art]");
 const sourceLinks = new Map();
 let dossierModule;
+let phoneModule;
 let current;
+
+function preparePhone() {
+  const phone = views.get("phone");
+  if (!phone?.hasAttribute("data-phone") || phoneModule) return;
+  phoneModule = import("./notifications.js").catch(() => {
+    const status = phone.querySelector("[data-phone-status]");
+    status.textContent = "The spy phone could not load. Refresh to try again.";
+  });
+}
 
 function prepareDossier(view) {
   const status = view.querySelector("[data-case-status]");
@@ -28,7 +38,11 @@ function prepareDossier(view) {
 function showRoute({ focus = false } = {}) {
   const hash = location.hash.slice(1);
   if (hash === "main") return;
-  const route = hash.startsWith("missions/") ? "missions" : hash;
+  const route = hash.startsWith("missions/")
+    ? "missions"
+    : hash === "phone/inbox"
+      ? "phone"
+      : hash;
   const next = views.has(route) ? route : "landing";
   const inRoom = next !== "landing";
   masthead.hidden = !inRoom;
@@ -36,6 +50,7 @@ function showRoute({ focus = false } = {}) {
   const restore =
     next === "room" && current !== "landing" ? sourceLinks.get(current) : null;
   for (const [key, view] of views) view.hidden = next !== key;
+  if (inRoom) preparePhone();
   if (next === "missions") prepareDossier(views.get(next));
   for (const link of nav) {
     if (link.dataset.nav === next) link.setAttribute("aria-current", "page");
@@ -63,7 +78,10 @@ document.addEventListener("keydown", (event) => {
     current &&
     !["landing", "room"].includes(current)
   ) {
-    location.hash = "room";
+    const phone = views.get("phone");
+    if (current === "phone" && phone.hasAttribute("data-native")) {
+      location.assign(phone.dataset.nativeUrl);
+    } else location.hash = "room";
   }
 });
 

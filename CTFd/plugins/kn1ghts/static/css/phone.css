@@ -1,0 +1,190 @@
+.spy-phone.room-panel {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 24px);
+  background: #20262b;
+  border: 1px solid #59616a;
+  border-block-end: 5px solid #0b0e12;
+  border-radius: 16px;
+}
+
+.phone-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.phone-display {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.phone-tabs button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.phone-tabs button[aria-selected="true"] {
+  background: var(--panel);
+  border-bottom-color: var(--brass);
+  color: var(--brass);
+}
+
+.phone-tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+.phone-pane {
+  min-height: 12rem;
+  padding: clamp(12px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.phone-pane [role="status"]:empty {
+  display: none;
+}
+
+.phone-pane [role="status"],
+.phone-pane .action {
+  margin-block: 8px;
+}
+
+.phone-roster,
+.phone-directory {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.phone-member,
+.phone-directory li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.phone-member > * {
+  display: block;
+}
+
+.phone-member a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brass);
+}
+
+.phone-directory {
+  display: grid;
+  gap: 8px;
+}
+
+.phone-directory li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+
+.phone-directory li span {
+  color: var(--muted);
+}
+
+.phone-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--brass);
+  color: var(--bg);
+  font: 700 0.75rem/1.5 var(--mono);
+}
+
+body:has([data-phone][data-native]:not([hidden])) [data-room-nav] {
+  display: none;
+}
+
+.phone-inbox {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-message {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--line);
+  border-radius: 4px;
+}
+
+.phone-message[data-unread] {
+  border-inline-start-color: var(--brass);
+}
+
+.phone-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.phone-message-meta strong {
+  color: var(--brass);
+}
+
+.phone-message[data-severity="critical"] .phone-message-meta strong {
+  color: var(--danger);
+}
+
+.phone-message-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .phone-roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
