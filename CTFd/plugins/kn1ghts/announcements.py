@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 
 from flask import url_for
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import aliased
 
 from CTFd.models import Teams, Users, db
@@ -323,14 +324,13 @@ def mark_read(user, announcement_id, revision):
         or (row.expires_at is not None and row.expires_at <= now)
     ):
         raise LookupError()
-    read = (
-        AnnouncementRead.query.filter_by(revision_id=row.id, user_id=user.id)
-        .with_for_update()
-        .first()
-    )
-    if read is None:
-        db.session.add(
-            AnnouncementRead(revision_id=row.id, user_id=user.id, read_at=now)
+    identity = {"revision_id": row.id, "user_id": user.id}
+    if db.engine.dialect.name in ("mysql", "mariadb"):
+        insert = mysql_insert(AnnouncementRead).values(**identity, read_at=now)
+        db.session.execute(
+            insert.on_duplicate_key_update(read_at=AnnouncementRead.read_at)
         )
+    elif AnnouncementRead.query.filter_by(**identity).first() is None:
+        db.session.add(AnnouncementRead(**identity, read_at=now))
     db.session.commit()
     return unread_count(user, clock())

@@ -332,7 +332,7 @@ def test_concurrent_publication_and_acknowledgement(phone):
         def send(client_body):
             client, body = client_body
             barrier.wait(timeout=5)
-            return mutate(client, path, body)
+            return mutate(client, path if isinstance(path, str) else path[client], body)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             return list(pool.map(send, zip(clients, bodies)))
@@ -358,6 +358,16 @@ def test_concurrent_publication_and_acknowledgement(phone):
         participant, f"/announcements/{identity}/read", [{"revision": 2}] * 2
     )
     assert [item.status_code for item in results] == [200, 200]
+    other_ids = [
+        mutate(staff[0], route, announcement(f"distinct-{index}")).json["data"]["id"]
+        for index in range(2)
+    ]
+    paths = {
+        client: f"/announcements/{item}/read"
+        for client, item in zip(participant, other_ids)
+    }
+    results = race(participant, paths, [{"revision": 1}] * 2)
+    assert [item.status_code for item in results] == [200, 200]
     with app.app_context():
-        assert AnnouncementRevision.query.count() == 2
-        assert AnnouncementRead.query.count() == 1
+        assert AnnouncementRevision.query.count() == 4
+        assert AnnouncementRead.query.count() == 3
