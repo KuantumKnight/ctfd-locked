@@ -1,6 +1,6 @@
 # EPIC-08 — Author tooling and content workflow
 
-Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
+Status: Backend work may start on an isolated branch during EPIC-07. Merge only after EPIC-07 passes integrated acceptance. Lead: Developer A. Exactly five stories. Read [build bible](../BUILD_BIBLE.md), [event contract](../EVENT_CONTRACT.md), [implementation contract](../IMPLEMENTATION_CONTRACT.md), [design system](../DESIGN_SYSTEM.md). Paths below are relative to the owner root in the build bible unless explicitly existing or docs/test paths. Only A touches shared server wiring; only B touches plugin presentation. Both may work simultaneously against the frozen contract.
 
 ## EPIC-08-01 — Author role and draft ownership [Developer A]
 
@@ -73,5 +73,7 @@ Status: Ready only after EPIC-07 demo and merge. Lead: Developer A. Exactly five
 - [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
+
+Use the [authoring API handoff](EPIC-08-API.md) for editor and operator endpoints and synthetic examples.
 
 Both developers demonstrate all five acceptance conditions from a fresh merged checkout using synthetic content. A verifies server/Locked regressions relevant to this slice; B verifies fixture and real adapter, keyboard/mobile, loading/error states. Record commit, test command/output, screenshots where useful, and unresolved defects. Do not move to next epic until both sides pass. No known authorization, confidentiality or scoring flaw may be waived.

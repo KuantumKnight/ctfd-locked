@@ -181,7 +181,13 @@ def active_stages(team_id=None):
             Wave.status == "published",
             Wave.published_at <= datetime.now(timezone.utc).replace(tzinfo=None),
             db.or_(Wave.due_at.is_(None), Wave.published_at >= Wave.due_at),
-            MissionRevision.published_at == Wave.published_at,
+            db.or_(
+                Mission.active_revision_no == MissionRevision.revision_no,
+                db.and_(
+                    Mission.active_revision_no.is_(None),
+                    MissionRevision.published_at == Wave.published_at,
+                ),
+            ),
             sequentially_eligible(team_id),
             Stage.challenge_id == ActiveStage.challenge_id,
             Challenges.state == "visible",
@@ -248,10 +254,15 @@ def require_stage(challenge_id, *, lock=False, user=None, team_id=None):
         )
         if wave is None or wave.status != "published":
             abort(404)
-        row = row.filter(
-            ActiveStage.wave_id == wave.id,
-            MissionRevision.published_at == wave.published_at,
+        current = (
+            ActiveStage.query.with_entities(ActiveStage.stage_id)
+            .filter_by(challenge_id=challenge_id, wave_id=wave.id)
+            .with_for_update(read=True)
+            .first()
         )
+        if current is None:
+            abort(404)
+        row = row.filter(ActiveStage.wave_id == wave.id)
     stage = row.with_entities(ActiveStage.challenge_id, Challenges.requirements).first()
     if stage is None or (
         user is not None and not prerequisites_met(stage.requirements, user)

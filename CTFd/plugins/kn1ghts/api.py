@@ -49,6 +49,10 @@ def onboarded_session():
             return failure(422, "invalid_input", "Send a JSON object.")
         if not nonce or nonce != request.headers.get("CSRF-Token"):
             return failure(403, "csrf_required", "Reload the page and retry.")
+        if (request.endpoint or "").startswith("kn1ghts_api.authoring.") and (
+            request.content_length is None or request.content_length > 5 * 1024 * 1024
+        ):
+            return failure(413, "request_too_large", "Use a request of at most 5 MiB.")
         if not isinstance(request.get_json(silent=True), dict):
             return failure(422, "invalid_input", "Send a JSON object.")
     g.kn1ghts_user_id = user.id
@@ -186,7 +190,8 @@ def staff_mission(mission_id=None):
 
     from CTFd.plugins.kn1ghts.missions import MissionConflict, save_draft
 
-    if get_current_user().type != "admin":
+    user = get_current_user()
+    if user.type != "admin" or user.banned:
         return failure(403, "forbidden", "Staff access is required.")
     try:
         mission, revision, wave = save_draft(
@@ -222,7 +227,8 @@ def staff_waves(wave_id=None):
     from CTFd.plugins.kn1ghts.models import Wave
     from CTFd.plugins.kn1ghts.waves import serialize_wave
 
-    if get_current_user().type != "admin":
+    user = get_current_user()
+    if user.type != "admin" or user.banned:
         return failure(403, "forbidden", "Staff access is required.")
     if wave_id is None:
         return jsonify(
@@ -244,7 +250,8 @@ def staff_wave_command(wave_id):
     from CTFd.plugins.kn1ghts.missions import MissionConflict
     from CTFd.plugins.kn1ghts.waves import apply_command, validate_command
 
-    if get_current_user().type != "admin":
+    user = get_current_user()
+    if user.type != "admin" or user.banned:
         return failure(403, "forbidden", "Staff access is required.")
     try:
         outcome = apply_command(
@@ -334,8 +341,9 @@ def player_missions(slug=None):
 
 @api.get("/assets/<asset_id>")
 def dossier_asset(asset_id):
+    from CTFd.plugins.kn1ghts.author_manifest import digest
     from CTFd.plugins.kn1ghts.missions import DOSSIER_MEDIA_TYPES
-    from CTFd.plugins.kn1ghts.models import DossierAsset, MissionRevision
+    from CTFd.plugins.kn1ghts.models import DossierAsset, Mission, MissionRevision
     from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
     from CTFd.plugins.kn1ghts.projections import (
         mission_rows,
@@ -362,6 +370,21 @@ def dossier_asset(asset_id):
     if active is None or active[0] != revision.id:
         return failure(*unavailable)
     require_stage(active[1][0]["challenge_ref"], lock=True, user=user)
+    selected = (
+        Mission.query.with_entities(Mission.active_revision_no)
+        .filter_by(id=mission.id)
+        .with_for_update(read=True)
+        .first()
+    )
+    if (
+        selected is None
+        or selected.active_revision_no not in (None, revision.revision_no)
+        or (
+            asset.manifest_metadata is not None
+            and asset.manifest_metadata.get("sha256") != digest(asset.content)
+        )
+    ):
+        return failure(*unavailable)
     team = (
         Teams.query.filter_by(id=user.team_id)
         .populate_existing()
@@ -405,7 +428,8 @@ def staff_preview():
         stages_by_mission,
     )
 
-    if get_current_user().type != "admin":
+    user = get_current_user()
+    if user.type != "admin" or user.banned:
         return failure(403, "forbidden", "Staff access is required.")
     revision_id = request.args.get("revision_id", type=int)
     persona = request.args.get("persona")

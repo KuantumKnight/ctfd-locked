@@ -155,14 +155,6 @@ def validated_revision(data):
     return text(data.get("title"), 160), teaser, cleaned, challenge_ids, assets
 
 
-def latest_revision(mission_id):
-    return (
-        MissionRevision.query.filter_by(mission_id=mission_id)
-        .order_by(MissionRevision.revision_no.desc())
-        .first()
-    )
-
-
 def save_draft(data, actor_id, mission_id=None):
     if mission_id is None:
         slug = data.get("slug")
@@ -186,6 +178,8 @@ def save_draft(data, actor_id, mission_id=None):
         mission = db.session.get(Mission, mission_id)
         if mission is None:
             raise LookupError()
+        if mission.author_managed:
+            raise MissionConflict()
         wave_id = mission.wave_id
     if wave_id is None:
         wave = Wave()
@@ -214,15 +208,25 @@ def save_draft(data, actor_id, mission_id=None):
         )
         db.session.add(mission)
         db.session.flush()
-        number = 1
-    else:
-        number = latest_revision(mission.id).revision_no + 1
+    revision = store_revision(mission, title, teaser, sections, challenge_ids, assets)
+    wave.version += 1
+    return mission, revision, wave
+
+
+def store_revision(mission, title, teaser, sections, challenge_ids, assets, scene=None):
+    previous = (
+        MissionRevision.query.filter_by(mission_id=mission.id)
+        .order_by(MissionRevision.revision_no.desc())
+        .with_for_update()
+        .first()
+    )
     revision = MissionRevision(
         mission_id=mission.id,
-        revision_no=number,
+        revision_no=previous.revision_no + 1 if previous else 1,
         title=title,
         public_teaser=teaser,
         sections=sections,
+        scene=scene,
     )
     db.session.add(revision)
     db.session.flush()
@@ -233,5 +237,4 @@ def save_draft(data, actor_id, mission_id=None):
     for asset in assets:
         asset.revision_id = revision.id
     db.session.add_all(assets)
-    wave.version += 1
-    return mission, revision, wave
+    return revision

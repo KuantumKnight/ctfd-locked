@@ -4,10 +4,12 @@ from datetime import datetime, timedelta, timezone
 from flask import current_app
 from sqlalchemy.exc import SQLAlchemyError
 
-from CTFd.models import Challenges, Users, db
+from CTFd.models import Challenges, Solves, Users, db
+from CTFd.plugins.kn1ghts.author_manifest import manifest_digest
 from CTFd.plugins.kn1ghts.missions import MissionConflict, text
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
+    DossierAsset,
     Mission,
     MissionRevision,
     Stage,
@@ -26,7 +28,13 @@ def serialize_wave(wave):
     revision_id = (
         db.session.query(MissionRevision.id)
         .join(Mission, Mission.id == MissionRevision.mission_id)
-        .filter(Mission.wave_id == wave.id)
+        .filter(
+            Mission.wave_id == wave.id,
+            db.or_(
+                Mission.active_revision_no.is_(None),
+                MissionRevision.revision_no == Mission.active_revision_no,
+            ),
+        )
         .order_by(Mission.id, MissionRevision.revision_no.desc())
         .limit(1)
         .scalar()
@@ -97,28 +105,14 @@ def publish(wave, now):
         )
         if revision is None or revision.published_at is not None:
             raise MissionConflict()
-        stages = (
-            Stage.query.filter_by(revision_id=revision.id).order_by(Stage.ordinal).all()
-        )
-        if len(stages) < 5 or [stage.ordinal for stage in stages] != list(
-            range(1, len(stages) + 1)
-        ):
-            raise MissionConflict()
+        stages = publication_stages(mission, revision)
         ids = {stage.challenge_id for stage in stages}
-        if (
-            ids & seen
-            or len(ids) != len(stages)
-            or (
-                Challenges.query.with_entities(Challenges.id)
-                .filter(Challenges.id.in_(ids), Challenges.state == "visible")
-                .with_for_update(read=True)
-                .count()
-                != len(ids)
-            )
-        ):
+        if ids & seen:
             raise MissionConflict()
         seen.update(ids)
         revision.published_at = now
+        if mission.author_managed:
+            mission.active_revision_no = revision.revision_no
         db.session.add_all(
             ActiveStage(
                 challenge_id=stage.challenge_id, stage_id=stage.id, wave_id=wave.id
@@ -128,11 +122,65 @@ def publish(wave, now):
     wave.status, wave.published_at = "published", now
 
 
+def publication_stages(mission, revision):
+    stages = (
+        Stage.query.filter_by(revision_id=revision.id).order_by(Stage.ordinal).all()
+    )
+    ids = [stage.challenge_id for stage in stages]
+    if (
+        len(ids) < 5
+        or len(set(ids)) != len(ids)
+        or [stage.ordinal for stage in stages] != list(range(1, len(ids) + 1))
+        or len(
+            Challenges.query.with_entities(Challenges.id)
+            .filter(
+                Challenges.id.in_(ids),
+                Challenges.state == "visible",
+                Challenges.type.in_(("standard", "dynamic", "locked")),
+            )
+            .order_by(Challenges.id)
+            .with_for_update(read=True)
+            .all()
+        )
+        != len(ids)
+    ):
+        raise MissionConflict()
+    published = (
+        Stage.query.join(MissionRevision)
+        .join(Mission)
+        .filter(Stage.challenge_id.in_(ids), MissionRevision.published_at.is_not(None))
+    )
+    other = published.filter(MissionRevision.mission_id != mission.id)
+    if not mission.author_managed:
+        other = other.filter(Mission.author_managed.is_(True))
+    if other.with_for_update(read=True).first():
+        raise MissionConflict()
+    if mission.author_managed:
+        assets = DossierAsset.query.filter_by(revision_id=revision.id).all()
+        if not revision.manifest_digest or revision.manifest_digest != manifest_digest(
+            revision, ids, assets
+        ):
+            raise MissionConflict()
+        if not published.filter(MissionRevision.mission_id == mission.id).first() and (
+            Solves.query.with_entities(Solves.id)
+            .filter(Solves.challenge_id.in_(ids))
+            .first()
+        ):
+            raise MissionConflict()
+    return stages
+
+
 def withdraw(wave, now):
+    ids = [stage.challenge_id for stage in ActiveStage.query.filter_by(wave_id=wave.id)]
+    revoke_stages(wave, ids)
+    ActiveStage.query.filter_by(wave_id=wave.id).delete()
+    wave.status, wave.withdrawn_at = "withdrawn", now
+
+
+def revoke_stages(wave, ids):
     from CTFd.plugins.locked import service
     from CTFd.plugins.locked.models import Grant, Instance
 
-    ids = [stage.challenge_id for stage in ActiveStage.query.filter_by(wave_id=wave.id)]
     for instance in Instance.query.filter(
         Instance.challenge_id.in_(ids),
         Instance.status.in_(("queued", "starting", "running", "stopping", "failed")),
@@ -145,8 +193,6 @@ def withdraw(wave, now):
             instance.id,
             f"wave-stop:{wave.id}:{instance.id}:{instance.generation}",
         )
-    ActiveStage.query.filter_by(wave_id=wave.id).delete()
-    wave.status, wave.withdrawn_at = "withdrawn", now
 
 
 def apply_command(wave_id, actor_id, action, key, version, reason, due=None):
