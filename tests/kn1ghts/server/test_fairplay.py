@@ -9,7 +9,9 @@ from CTFd.plugins.kn1ghts.models import FairPlayReview, StandingsSnapshot
 from CTFd.plugins.locked.models import Appeal, Decision, Event, Incident, Restriction
 from CTFd.utils import set_config
 from tests.helpers import login_as_user, register_user
+from tests.kn1ghts.server.test_missions import draft
 from tests.kn1ghts.server.test_onboarding import API, mutate, publish
+from tests.kn1ghts.server.test_waves import command
 
 LOCKED = "/api/v1/locked"
 
@@ -183,13 +185,17 @@ def test_freeze_pagination_dynamic_values_and_native_parity(standings_app, monke
     "sanction", [{"kind": "points", "points": 25}, {"kind": "disqualify"}]
 )
 def test_review_restriction_appeal_and_score_reconciliation(
-    standings_app, tmp_path, sanction
+    standings_app, tmp_path, monkeypatch, sanction
 ):
     app, (alpha, bravo, _) = standings_app
     owner = user(app, "admin")
     reviewer = user(app, "reviewer", admin=True)
     affected = user(app, "affected", alpha)
     outside = user(app, "outside", bravo)
+    monkeypatch.setattr(
+        "CTFd.plugins.kn1ghts.policy.START_AT",
+        datetime(2020, 1, 1, tzinfo=timezone.utc),
+    )
     rules = publish(app, tmp_path, "Synthetic event rules.")
     response(mutate(affected, "/rules/accept", {"revision_id": rules}))
     with app.app_context():
@@ -224,6 +230,14 @@ def test_review_restriction_appeal_and_score_reconciliation(
         )
         db.session.commit()
         incident_id = incident.id
+        stage_ids = [
+            row.id
+            for row in Challenges.query.filter_by(state="visible").order_by(
+                Challenges.id
+            )
+        ]
+    wave = response(mutate(owner, "/staff/missions", draft(stage_ids)), 201)
+    response(command(owner, wave, "publish", "fair-play-test-wave"))
     assert response(app.test_client().get(API + "/wanted"))["items"] == []
     assert response(app.test_client().get(API + "/standings"))["frozen"]
     incident_url = LOCKED + f"/admin/incidents/{incident_id}"
@@ -274,6 +288,13 @@ def test_review_restriction_appeal_and_score_reconciliation(
             == 409
         )
     assert response(affected.get(LOCKED + "/restriction"))["restricted"]
+    attempt_path = f"/stages/{stage_ids[0]}/attempt"
+    attempt = mutate(
+        affected,
+        attempt_path,
+        {"submission": "synthetic-attempt", "command_key": "while-sanctioned"},
+    )
+    assert attempt.status_code == (403 if sanction["kind"] == "disqualify" else 423)
     assert patch(reviewer, decision_url, action="unpublish").status_code == 409
     appeal = LOCKED + f"/records/{case}/appeal"
     assert post(outside, appeal, statement="Synthetic outsider").status_code == 404
@@ -322,6 +343,14 @@ def test_review_restriction_appeal_and_score_reconciliation(
         response(outside.get(API + "/wanted"))
     )
     assert response(affected.get(LOCKED + "/restriction"))["restricted"]
+    assert (
+        mutate(
+            affected,
+            attempt_path,
+            {"submission": "synthetic-attempt", "command_key": "after-appeal"},
+        ).status_code
+        == 423
+    )
     with app.app_context():
         assert Appeal.query.one().resolution == "Synthetic false positive."
         assert Decision.query.one().overturned
@@ -330,3 +359,57 @@ def test_review_restriction_appeal_and_score_reconciliation(
         assert Event.query.filter_by(kind="decision.overturn").count() == 1
         set_config("end", int((datetime.now().timestamp()) - 31 * 86400))
     assert response(outside.get(API + "/wanted"))["items"] == []
+
+
+def test_legacy_team_can_resolve_its_existing_appeal_without_public_disclosure(
+    standings_app,
+):
+    app, (alpha, _, _) = standings_app
+    owner = user(app, "admin")
+    affected = user(app, "legacy-member", alpha)
+    with app.app_context():
+        incident = Incident(
+            team_id=alpha,
+            category="reviewed",
+            severity="low",
+            confidence="manual",
+            explanation="Private legacy review",
+            alternative="Unknown",
+            status="confirmed",
+        )
+        db.session.add(incident)
+        db.session.flush()
+        decision = Decision(
+            incident_id=incident.id,
+            team_id=alpha,
+            category="reviewed",
+            rule="Synthetic",
+            summary="Private legacy case",
+            penalty="None",
+            published=True,
+            published_at=datetime.utcnow(),
+        )
+        db.session.add(decision)
+        db.session.commit()
+        case = decision.id
+    assert response(affected.get(LOCKED + "/records/mine"))[0]["id"] == case
+    assert response(app.test_client().get(API + "/wanted"))["items"] == []
+    response(
+        post(
+            affected, LOCKED + f"/records/{case}/appeal", statement="Synthetic appeal."
+        ),
+        201,
+    )
+    response(
+        patch(
+            owner,
+            LOCKED + f"/admin/decisions/{case}",
+            action="overturn",
+            resolution="Synthetic resolution.",
+        )
+    )
+    assert (
+        response(affected.get(LOCKED + "/records/mine"))[0]["appeal_status"]
+        == "overturned"
+    )
+    assert response(app.test_client().get(API + "/wanted"))["items"] == []

@@ -44,5 +44,13 @@ def downgrade(op):
         raise RuntimeError(
             "Restore a pre-Fair Play backup before downgrading decision history."
         )
+    if (
+        op.get_bind()
+        .execute(sa.text("SELECT 1 FROM kn_standings_snapshot LIMIT 1"))
+        .first()
+    ):
+        raise RuntimeError(
+            "Restore a pre-Fair Play backup before downgrading standings history."
+        )
     op.drop_table("kn_standings_snapshot")
     op.drop_table("kn_fair_play_review")

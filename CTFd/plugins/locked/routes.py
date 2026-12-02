@@ -82,10 +82,11 @@ def payload():
 def admin(f):
     @functools.wraps(f)
     def wrapped(*args, **kwargs):
-        if not is_admin() or (
-            current_app.config.get("KN1GHTS_EVENT_ENABLED")
-            and get_current_user().banned
-        ):
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+            user = get_current_user()
+            if user is None or user.type != "admin" or user.banned:
+                abort(403)
+        elif not is_admin():
             abort(403)
         return f(*args, **kwargs)
 
@@ -223,20 +224,6 @@ def published_records():
         if event_enabled
         else set()
     )
-    # Free-form summaries must also obey changing identity visibility settings.
-    private_names = [
-        t.name
-        for t in Teams.query.all()
-        if t.hidden or get_config("account_visibility") != "public"
-    ]
-    private_names += [
-        c.name
-        for c in Challenges.query.all()
-        if current_app.config.get("KN1GHTS_EVENT_ENABLED")
-        or c.state != "visible"
-        or get_config("challenge_visibility") != "public"
-        or c.requirements
-    ]
     for item in records:
         if event_enabled:
             item["challenge"] = None
@@ -256,7 +243,32 @@ def published_records():
                     rule="",
                     penalty="",
                 )
+    return redact_record_names(records)
+
+
+def redact_record_names(records):
+    from CTFd.utils import get_config
+
+    if not records:
+        return records
+    # Free-form summaries must also obey changing identity visibility settings.
+    private_names = [
+        t.name
+        for t in Teams.query.all()
+        if t.hidden or get_config("account_visibility") != "public"
+    ]
+    private_names += [
+        c.name
+        for c in Challenges.query.all()
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED")
+        or c.state != "visible"
+        or get_config("challenge_visibility") != "public"
+        or c.requirements
+    ]
+    for item in records:
         for field in ("summary", "rule", "penalty"):
+            if field not in item:
+                continue
             for name in private_names:
                 if name:
                     item[field] = re.sub(
@@ -278,13 +290,10 @@ def appeal(decision_id):
         id=decision_id, team_id=team.id, published=True, overturned=False
     )
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        from CTFd.plugins.kn1ghts.fairplay import (
-            authorize_appeal,
-            reviewed_public_decisions,
-        )
+        from CTFd.plugins.kn1ghts.fairplay import authorize_appeal, owned_decisions
 
         authorize_appeal(user, team)
-        candidates = reviewed_public_decisions(candidates)
+        candidates = owned_decisions(candidates)
     decision = candidates.with_for_update().first_or_404()
     if Appeal.query.filter_by(decision_id=decision.id).with_for_update().first():
         abort(
@@ -313,32 +322,32 @@ def appeal(decision_id):
 @bp.get("/api/v1/locked/records/mine")
 def my_records():
     _, team = service.actor()
-    decisions = Decision.query.filter_by(team_id=team.id, published=True)
+    decisions = Decision.query.filter_by(team_id=team.id)
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        from CTFd.plugins.kn1ghts.fairplay import (
-            retention_open,
-            reviewed_public_decisions,
-        )
+        from CTFd.plugins.kn1ghts.fairplay import owned_decisions, retention_open
 
         if not retention_open():
             return output([])
-        decisions = reviewed_public_decisions(decisions)
+        decisions = owned_decisions(decisions).filter(
+            db.or_(Decision.published.is_(True), Decision.overturned.is_(True))
+        )
     else:
-        decisions = decisions.filter_by(overturned=False)
+        decisions = decisions.filter_by(published=True, overturned=False)
+    records = [
+        {
+            "id": d.id,
+            "category": d.category,
+            "summary": (
+                "The decision was overturned on appeal." if d.overturned else d.summary
+            ),
+            "appeal_status": d.appeal_status,
+        }
+        for d in decisions
+    ]
     return output(
-        [
-            {
-                "id": d.id,
-                "category": d.category,
-                "summary": (
-                    "The decision was overturned on appeal."
-                    if d.overturned
-                    else d.summary
-                ),
-                "appeal_status": d.appeal_status,
-            }
-            for d in decisions
-        ]
+        redact_record_names(records)
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED")
+        else records
     )
 
 

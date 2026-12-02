@@ -84,6 +84,21 @@ def update_reviewed_decision(row, actor, action, data, plain_text):
         FairPlayReview.query.filter_by(decision_id=row.id).with_for_update().first()
     )
     if review is None:
+        if action in ("uphold", "overturn"):
+            appeal = (
+                Appeal.query.filter_by(decision_id=row.id).with_for_update().first()
+            )
+            if (
+                appeal is None
+                or appeal.resolution is not None
+                or row.appeal_status != "under_appeal"
+            ):
+                abort(409, "A pending appeal is required.")
+            appeal.resolution = plain_text(data.get("resolution"))
+            row.appeal_status = "upheld" if action == "uphold" else "overturned"
+            if action == "overturn":
+                row.overturned, row.published = True, False
+            return {"legacy_appeal": True}
         if action != "propose" or row.overturned or row.appeal_status == "under_appeal":
             abort(409, "Record a new proposal for this legacy decision first.")
         row.published = False
@@ -180,10 +195,10 @@ def update_reviewed_decision(row, actor, action, data, plain_text):
                 appeal.resolution = plain_text(data.get("resolution"))
             row.overturned, row.appeal_status = True, "overturned"
         else:
-            if actor.id in (review.proposer_id, review.reviewer_id):
+            if actor.id == review.proposer_id:
                 abort(
                     409,
-                    "A reviewer outside the original decision must uphold the appeal.",
+                    "A reviewer other than the original proposer must uphold the appeal.",
                 )
             appeal.resolution = plain_text(data.get("resolution"))
             row.appeal_status = "upheld"
@@ -204,6 +219,20 @@ def rejected_from_scoring(team_id):
 def reviewed_public_decisions(query):
     return query.join(FairPlayReview, FairPlayReview.decision_id == Decision.id).filter(
         FairPlayReview.reviewer_id.is_not(None)
+    )
+
+
+def owned_decisions(query):
+    review = FairPlayReview.query.filter(FairPlayReview.decision_id == Decision.id)
+    return query.filter(
+        db.or_(
+            review.filter(FairPlayReview.reviewer_id.is_not(None)).exists(),
+            db.and_(
+                ~review.exists(),
+                Decision.challenge_id.is_(None),
+                Decision.published_at.is_not(None),
+            ),
+        )
     )
 
 
