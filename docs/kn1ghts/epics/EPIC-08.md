@@ -14,7 +14,7 @@ Status: Backend work may start on an isolated branch during EPIC-07. Merge only 
 
 - [ ] Implement on epic/08-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-08-02 — Author editor [Developer B]
 
@@ -28,7 +28,7 @@ Status: Backend work may start on an isolated branch during EPIC-07. Merge only 
 
 - [ ] Implement on epic/08-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-08-03 — Manifest and validation [Developer A]
 
@@ -42,7 +42,7 @@ Status: Backend work may start on an isolated branch during EPIC-07. Merge only 
 
 - [ ] Implement on epic/08-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-08-04 — Preview and operator review UI [Developer B]
 
@@ -56,7 +56,7 @@ Status: Backend work may start on an isolated branch during EPIC-07. Merge only 
 
 - [ ] Implement on epic/08-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-08-05 — Revision and publish integration [Developer A]
 
@@ -70,7 +70,7 @@ Status: Backend work may start on an isolated branch during EPIC-07. Merge only 
 
 - [ ] Implement on epic/08-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 

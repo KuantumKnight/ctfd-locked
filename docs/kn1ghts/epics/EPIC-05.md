@@ -14,7 +14,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-05-02 — Runner instance and grant lifecycle [Developer A]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-05-03 — Artifact and instance controls [Developer B]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/05-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-05-04 — Cache and storage integration [Developer A]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/05-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-05-05 — Real resource parity demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-04 demo and merge. Lead: Developer A. Exactly five
 
 - [ ] Implement on epic/05-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 

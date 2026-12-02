@@ -14,7 +14,7 @@ Status: Complete. Integration signed off on PR #6 and the Windows browser harnes
 
 - [x] Implement on epic/01-a branch; cite this ID in commit/PR.
 - [x] Add owner-specific regression evidence and handle negative/error states.
-- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [x] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-01-02 — Landing and visual tokens [Developer B]
 
@@ -28,7 +28,7 @@ Status: Complete. Integration signed off on PR #6 and the Windows browser harnes
 
 - [x] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [x] Add owner-specific regression evidence and handle negative/error states.
-- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [x] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-01-03 — Clickable room shell [Developer B]
 
@@ -42,7 +42,7 @@ Status: Complete. Integration signed off on PR #6 and the Windows browser harnes
 
 - [x] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [x] Add owner-specific regression evidence and handle negative/error states.
-- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [x] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-01-04 — Safe shell mounting and test fixture [Developer A]
 
@@ -56,7 +56,7 @@ Status: Complete. Integration signed off on PR #6 and the Windows browser harnes
 
 - [x] Implement on epic/01-a branch; cite this ID in commit/PR.
 - [x] Add owner-specific regression evidence and handle negative/error states.
-- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [x] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-01-05 — Adapter and demo [Developer B]
 
@@ -70,7 +70,7 @@ Status: Complete. Integration signed off on PR #6 and the Windows browser harnes
 
 - [x] Implement on epic/01-b branch; cite this ID in commit/PR.
 - [x] Add owner-specific regression evidence and handle negative/error states.
-- [x] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [x] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 

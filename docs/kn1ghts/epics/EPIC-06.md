@@ -14,7 +14,7 @@ Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five
 
 - [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-06-02 — Dossier reading experience [Developer B]
 
@@ -28,7 +28,7 @@ Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five
 
 - [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-06-03 — Scoped section and asset projection [Developer A]
 
@@ -42,7 +42,7 @@ Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five
 
 - [ ] Implement on epic/06-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-06-04 — Accessibility and performance [Developer B]
 
@@ -56,7 +56,7 @@ Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five
 
 - [ ] Implement on epic/06-b branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## EPIC-06-05 — Projection regression and route parity [Developer A]
 
@@ -70,7 +70,7 @@ Status: Ready only after EPIC-05 demo and merge. Lead: Developer B. Exactly five
 
 - [ ] Implement on epic/06-a branch; cite this ID in commit/PR.
 - [ ] Add owner-specific regression evidence and handle negative/error states.
-- [ ] A self-reviews A-owned changes; B requires A approval. Merge only after required checks and story acceptance pass.
+- [ ] Each owner self-reviews and may merge their own PR after required CI, local story acceptance, and integration verification pass. Cross-review is encouraged and optional.
 
 ## Epic demo and handoff
 
