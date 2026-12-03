@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Author workspace · KN1GHTS</title>
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/waves.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/author.css') }}" />
+  {% if authed() %}<script type="module" src="{{ url_for('kn1ghts.static', filename='js/author.js') }}"></script>{% endif %}
+</head>
+<body>
+  <main class="wave-console">
+    <header class="wave-header">
+      <h1>Author workspace</h1>
+      <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
+    </header>
+    {% if authed() %}
+    <div class="author-layout" data-author data-nonce="{{ Session.nonce }}">
+      <aside class="wave-panel" aria-labelledby="author-drafts-heading">
+        <h2 id="author-drafts-heading">My drafts</h2>
+        <label for="author-drafts">Draft</label>
+        <select id="author-drafts" data-author-drafts></select>
+        <div class="author-actions">
+          <button class="action" type="button" data-author-open>Open draft</button>
+          <button class="action" type="button" data-author-refresh>Refresh list</button>
+        </div>
+        <form data-author-create hidden>
+          <label for="author-slug">New mission slug</label>
+          <input id="author-slug" name="slug" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
+          <p>Use lowercase letters, digits, and hyphens.</p>
+          <button class="action" type="submit">Create draft</button>
+        </form>
+        <p role="status" data-author-status></p>
+      </aside>
+      <section class="wave-panel" aria-labelledby="author-editor-heading" data-author-editor hidden>
+        <h2 id="author-editor-heading" tabindex="-1" data-author-heading>Mission draft</h2>
+        <p data-author-version></p>
+        <p>Operators assign the wave during approval.</p>
+        <div class="author-conflict" data-author-conflict hidden>
+          <p role="status" data-author-conflict-text></p>
+          <div class="author-actions">
+            <button class="action" type="button" data-author-server>Load server version</button>
+            <button class="action" type="button" data-author-local>Keep my edits</button>
+            <button class="action" type="button" data-author-retry hidden>Retry version check</button>
+          </div>
+        </div>
+        <form data-author-manifest novalidate>
+          <fieldset data-author-fields>
+            <legend>Mission content</legend>
+            <label>Mission title <input name="title" maxlength="160" data-path="title" /></label>
+            <label>Public teaser title <input name="teaserTitle" maxlength="160" data-path="public_teaser.title" /></label>
+            <label>Public teaser <textarea name="teaser" rows="3" maxlength="1000" data-path="public_teaser.teaser"></textarea></label>
+            <p>Leave both teaser fields blank to keep the sealed mission out of participant previews.</p>
+            <h3>Ordered stages</h3>
+            <p>Enter five to 100 distinct challenge IDs from your author grant.</p>
+            <ol class="author-list" data-author-stages></ol>
+            <button class="action" type="button" data-author-add-stage>Add stage</button>
+            <h3>Dossier sections</h3>
+            <div class="author-list" data-author-sections></div>
+            <button class="action" type="button" data-author-add-section>Add section</button>
+            <h3>Optional closing scene</h3>
+            <label>Scene text <textarea name="scene" rows="3" maxlength="4000" data-path="scene.body"></textarea></label>
+            <label>Scene exit <select name="exit" data-path="scene.exit">
+              <option value="">Choose an exit for a scene</option>
+              <option value="dossier">Dossier</option><option value="room">Detective room</option>
+            </select></label>
+          </fieldset>
+          <div class="author-actions">
+            <button class="action primary" type="submit" data-author-save>Save draft</button>
+            <button class="action" type="button" data-author-validate>Validate manifest</button>
+          </div>
+        </form>
+        <section aria-labelledby="author-validation-heading">
+          <h3 id="author-validation-heading">Manifest validation</h3>
+          <p role="status" data-author-validation>Validate or save the manifest to check its fields.</p>
+          <ul data-author-errors hidden></ul>
+        </section>
+      </section>
+      <template data-author-stage-template>
+        <li class="author-stage">
+          <label><span data-stage-label></span><input type="number" min="1" max="2147483647" step="1" name="challenge" /></label>
+          <div class="author-actions">
+            <button class="action" type="button" data-move="-1">Move up</button>
+            <button class="action" type="button" data-move="1">Move down</button>
+            <button class="action" type="button" data-remove-stage>Remove stage</button>
+          </div>
+        </li>
+      </template>
+      <template data-author-section-template>
+        <fieldset class="author-group">
+          <legend data-section-title></legend>
+          <label>Section heading <input name="heading" maxlength="160" /></label>
+          <label>Section text <textarea name="body" maxlength="8000" rows="4"></textarea></label>
+          <label>Release condition <select name="release">
+            <option value="">Always when dossier is released</option>
+            <option value="available">Stage available</option><option value="solved">Stage solved</option>
+          </select></label>
+          <label data-release-stage hidden>Release stage <input name="releaseStage" type="number" min="1" max="100" step="1" /></label>
+          <div class="author-list" data-assets></div>
+          <div class="author-actions">
+            <button class="action" type="button" data-add-asset>Add asset</button>
+            <button class="action" type="button" data-remove-section>Remove section</button>
+          </div>
+        </fieldset>
+      </template>
+      <template data-author-asset-template>
+        <fieldset class="author-group" data-asset>
+          <legend data-asset-title></legend>
+          <label>Asset file <input name="file" type="file" accept=".png,.jpg,.jpeg,.webp,.txt" /></label>
+          <p data-asset-file role="status"></p>
+          <label>Accessible label <input name="label" maxlength="160" /></label>
+          <label>Source <input name="source" maxlength="200" /></label>
+          <label>License <input name="license" maxlength="120" /></label>
+          <label>HTTPS source URL (optional) <input name="sourceUrl" type="url" maxlength="500" /></label>
+          <button class="action" type="button" data-remove-asset>Remove asset</button>
+        </fieldset>
+      </template>
+    </div>
+    {% else %}
+    <p>Sign in with an account that has an author grant.</p>
+    <a class="action primary" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', workspace='author')) }}">Sign in</a>
+    {% endif %}
+  </main>
+</body>
+</html>
