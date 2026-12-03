@@ -166,6 +166,19 @@ async function verifyDesktopTransitions(
     (await json(operator, review + "/" + draftId)).active_revision_id,
     first.revision_id,
   );
+  await author.reload();
+  await author.getByRole("button", { name: "Open draft" }).click();
+  await editor.getByText(/Version \d+ · approved/).waitFor();
+  await editor
+    .getByLabel("Mission title", { exact: true })
+    .fill("Private working edition");
+  await editor.getByRole("button", { name: "Save draft" }).click();
+  await editor.getByText("Draft saved. Manifest is valid.").waitFor();
+  await panel.getByRole("button", { name: "Refresh submissions" }).click();
+  await panel.getByText(/Version \d+ · draft/).waitFor();
+  assert.equal((await json(operator, review + "/" + draftId)).manifest, null);
+  await panel.getByLabel("Review action").selectOption("withdraw");
+  assert.equal(await panel.getByText("Private working edition").count(), 0);
 }
 
 async function verifyWidth(browser, password, width) {

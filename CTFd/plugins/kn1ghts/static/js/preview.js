@@ -264,18 +264,21 @@ function mountOperator(root) {
   }
 
   function available() {
-    if (draft.state === "submitted") {
-      if (ownSubmission()) return [];
-      const wave = currentWave();
-      return !draft.wave_id || ["draft", "published"].includes(wave?.status)
-        ? ["approve", "reject"]
-        : ["reject"];
-    }
     const wave = currentWave();
-    if (draft.state !== "approved" || !wave) return [];
+    const commands = [];
+    if (draft.state === "submitted" && !ownSubmission()) {
+      if (!draft.wave_id || ["draft", "published"].includes(wave?.status)) {
+        commands.push("approve");
+      }
+      commands.push("reject");
+    }
+    if (!draft.revision_id || !wave) return commands;
     if (wave.status !== "published")
-      return wave.allowed_actions.filter((key) => waveActions.has(key));
+      return commands.concat(
+        wave.allowed_actions.filter((key) => waveActions.has(key)),
+      );
     return [
+      ...commands,
       ...(draft.revisions.some(
         (item) => item.id === draft.revision_id && !item.published_at,
       )
