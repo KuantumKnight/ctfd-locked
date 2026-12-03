@@ -1,3 +1,6 @@
+{% if request is defined and request.args.get('workspace') == 'author' %}
+{% include "kn1ghts/author.html" %}
+{% else %}
 <!doctype html>
 <html lang="en">
   <head>
@@ -33,6 +36,7 @@
           <a href="#board" data-nav="board">Fair Play</a>
           <a href="#mode" data-nav="mode">Mode</a>
           {% if authed() %}
+          <a href="{{ url_for('kn1ghts.index', workspace='author') }}">Author workspace</a>
           <a href="{{ url_for('auth.logout') }}">Sign out</a>
           {% else %}
           <a href="{{ url_for('auth.login') }}">Sign in</a>
@@ -49,3 +53,4 @@
     {% endif %}
   </body>
 </html>
+{% endif %}

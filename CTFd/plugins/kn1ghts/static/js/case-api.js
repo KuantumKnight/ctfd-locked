@@ -1,6 +1,9 @@
-export async function caseRequest(path, { signal, body, nonce } = {}) {
+export async function caseRequest(
+  path,
+  { signal, body, nonce, method = body ? "POST" : "GET" } = {},
+) {
   const response = await fetch("/api/v1/kn1ghts/" + path, {
-    method: body ? "POST" : "GET",
+    method,
     body: body ? JSON.stringify(body) : undefined,
     headers: {
       Accept: "application/json",
@@ -19,6 +22,7 @@ export async function caseRequest(path, { signal, body, nonce } = {}) {
       status: response.status,
       code: payload?.error?.code,
       detail: payload?.error?.message,
+      details: payload?.error?.details,
       outcome: payload?.data?.status,
       until: payload?.data?.until,
       retryAfter: response.headers.get("Retry-After"),
