@@ -6,8 +6,10 @@
   <title>Wave control · KN1GHTS</title>
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/waves.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/author.css') }}" />
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/waves.js') }}"></script>
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/announcements.js') }}"></script>
+  <script type="module" src="{{ url_for('kn1ghts.static', filename='js/preview.js') }}"></script>
 </head>
 <body>
   <main class="wave-console" data-wave-console data-nonce="{{ Session.nonce }}">
@@ -15,6 +17,7 @@
       <div><p class="eyebrow">Staff operations</p><h1>Wave control</h1></div>
       <div class="announcement-actions">
         <a class="action" href="#announcement-console">Announcements</a>
+        <a class="action" href="#operator-review">Mission review</a>
         <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
       </div>
     </header>
@@ -56,6 +59,59 @@
         <div data-wave-preview-results></div>
       </section>
     </div>
+    <section class="wave-panel" id="operator-review" data-operator data-nonce="{{ Session.nonce }}" data-user-id="{{ Session.id }}" aria-labelledby="operator-heading">
+      <h2 id="operator-heading">Mission review</h2>
+      <div class="author-actions">
+        <button class="action" type="button" data-op-refresh>Load submissions</button>
+        <label>Submission <select data-op-drafts disabled></select></label>
+        <button class="action" type="button" data-op-open disabled>Open submission</button>
+      </div>
+      <p role="status" data-op-status></p>
+      <div class="author-review" data-op-detail hidden>
+        <h3 tabindex="-1" data-op-heading></h3>
+        <p data-op-version></p>
+        <details>
+          <summary>Submitted manifest</summary>
+          <div class="author-review" data-op-manifest></div>
+        </details>
+        <section aria-label="Manifest validation">
+          <p role="status" data-author-validation>Load an eligible preview to validate the submitted manifest.</p>
+          <ul data-author-errors hidden></ul>
+        </section>
+        {% include "kn1ghts/author-preview.html" %}
+        <form data-op-form>
+          <fieldset class="author-group" data-op-fields>
+            <legend>Review and publication</legend>
+            <p data-op-availability></p>
+            <div>
+              <label for="operator-action">Review action</label>
+              <select id="operator-action" name="action" required></select>
+            </div>
+            <label data-op-wave hidden>Assign wave <select name="wave"></select></label>
+            <label data-op-date hidden>Publication time (IST) <input name="date" type="datetime-local" /></label>
+            <label data-op-revision hidden>Revision <select name="revision"></select></label>
+            <button class="action" type="button" data-op-impact hidden>Check revision impact</button>
+            <p role="status" data-op-impact-result></p>
+            <div>
+              <label for="operator-reason">Review reason</label>
+              <textarea id="operator-reason" name="reason" rows="3" maxlength="500" required></textarea>
+            </div>
+            <button class="action primary" type="submit">Review command</button>
+          </fieldset>
+        </form>
+        <section class="author-conflict" data-op-confirm hidden aria-label="Confirm command">
+          <p data-op-confirm-text tabindex="-1"></p>
+          <div class="author-actions">
+            <button class="action primary" type="button" data-op-send>Confirm command</button>
+            <button class="action" type="button" data-op-cancel>Cancel</button>
+          </div>
+        </section>
+        <details>
+          <summary>Revision history</summary>
+          <ul data-op-history></ul>
+        </details>
+      </div>
+    </section>
     <section class="wave-panel announcement-console" id="announcement-console" aria-labelledby="announcement-heading" data-announcement-console>
       <h2 id="announcement-heading">Agency announcements</h2>
       <p role="status" data-announcement-status></p>

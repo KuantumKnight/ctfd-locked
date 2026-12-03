@@ -560,6 +560,3 @@ export function mountAuthor(root) {
       }, true),
   };
 }
-
-for (const root of document.querySelectorAll("[data-author]"))
-  mountAuthor(root);

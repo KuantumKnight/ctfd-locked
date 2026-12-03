@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/agency.css') }}" />
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/waves.css') }}" />
   <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/author.css') }}" />
-  {% if authed() %}<script type="module" src="{{ url_for('kn1ghts.static', filename='js/author.js') }}"></script>{% endif %}
+  {% if authed() %}<script type="module" src="{{ url_for('kn1ghts.static', filename='js/preview.js') }}"></script>{% endif %}
 </head>
 <body>
   <main class="wave-console">
@@ -76,6 +76,11 @@
           <p role="status" data-author-validation>Validate or save the manifest to check its fields.</p>
           <ul data-author-errors hidden></ul>
         </section>
+        {% include "kn1ghts/author-preview.html" %}
+        <div class="author-actions">
+          <button class="action primary" type="button" data-author-submit disabled>Submit for review</button>
+        </div>
+        <p>Save the current draft before submitting. Editing is paused during review.</p>
       </section>
       <template data-author-stage-template>
         <li class="author-stage">
