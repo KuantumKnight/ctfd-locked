@@ -173,7 +173,7 @@ def test_api_self_fields_permissions():
             with client.session_transaction() as sess:
                 assert sess["id"]
 
-        with login_as_user(app) as user, login_as_user(app, name="admin") as admin:
+        with login_as_user(app) as user:
             r = user.get("/api/v1/users/me")
             resp = r.get_json()
             assert resp["data"]["fields"] == [
@@ -186,6 +186,7 @@ def test_api_self_fields_permissions():
                 }
             ]
 
+        with login_as_user(app, name="admin") as admin:
             r = admin.get("/api/v1/users/2")
             resp = r.get_json()
             assert len(resp["data"]["fields"]) == 2
@@ -193,6 +194,8 @@ def test_api_self_fields_permissions():
             field = Fields.query.filter_by(id=1).first()
             field.public = True
             app.db.session.commit()
+
+        with login_as_user(app) as user:
             r = user.get("/api/v1/users/me")
             resp = r.get_json()
             assert len(resp["data"]["fields"]) == 2
@@ -281,7 +284,7 @@ def test_api_team_self_fields_permissions():
 
         assert len(team.field_entries) == 2
 
-        with login_as_user(app) as user, login_as_user(app, name="admin") as admin:
+        with login_as_user(app) as user:
             r = user.get("/api/v1/teams/me")
             resp = r.get_json()
             assert resp["data"]["fields"] == [
@@ -295,11 +298,13 @@ def test_api_team_self_fields_permissions():
             ]
             assert len(resp["data"]["fields"]) == 1
 
+        with login_as_user(app, name="admin") as admin:
             # Admin gets data and should see all fields
             r = admin.get("/api/v1/teams/1")
             resp = r.get_json()
             assert len(resp["data"]["fields"]) == 2
 
+        with login_as_user(app) as user:
             r = user.patch(
                 "/api/v1/teams/me",
                 json={

@@ -90,13 +90,28 @@ jobs:
         run: |
           set -euo pipefail
           : > locked-image-digests.txt
+          : > locked-scan-errors.txt
+          findings=0
+          scan_errors=0
           for image in ctfd-locked-platform:ci ctfd-locked-runner:ci ctfd-locked-web:dev ctfd-locked-tcp:dev mariadb:10.11 redis:7-alpine nginx:stable; do
+            report="trivy-${image//[:\/]/_}.json"
             printf '%s ' "$image" >> locked-image-digests.txt
             docker image inspect "$image" --format '{{.Id}}' >> locked-image-digests.txt
-            trivy image --no-progress --timeout 15m --scanners vuln \
-              --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 \
-              --format json --output "trivy-${image//[:\/]/_}.json" "$image"
+            if ! trivy image --no-progress --timeout 15m --scanners vuln \
+              --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 0 \
+              --format json --output "$report" "$image"; then
+              printf '%s\n' "$image" >> locked-scan-errors.txt
+              scan_errors=1
+              continue
+            fi
+            if jq -e '[.Results[]?.Vulnerabilities[]?] | length > 0' "$report" >/dev/null; then
+              printf 'Vulnerabilities found in %s\n' "$image"
+              findings=1
+            fi
           done
+          if [ "$findings" -ne 0 ] || [ "$scan_errors" -ne 0 ]; then
+            exit 1
+          fi
 
       - name: Upload synthetic rehearsal measurements
         if: always()
@@ -107,6 +122,7 @@ jobs:
             locked-mixed-load.json
             locked-container-samples.jsonl
             locked-image-digests.txt
+            locked-scan-errors.txt
             trivy-*.json
 
       - name: Collect container status on failure
