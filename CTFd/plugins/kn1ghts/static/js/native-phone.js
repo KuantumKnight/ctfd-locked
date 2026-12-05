@@ -64,7 +64,7 @@
     if (graphs) {
       // The event deliberately blocks the native aggregate history endpoints.
       const fallback = document.createElement("p");
-      fallback.className = "text-secondary my-3";
+      fallback.className = "my-3";
       fallback.textContent = "Solve history charts are unavailable.";
       const scoreboardLink = [...navbar.querySelectorAll("a")].find(
         (link) => link.pathname === urlRoot + "/scoreboard",
