@@ -16,6 +16,7 @@
         <a class="action" href="{{ url_for('auth.login') }}">Sign in</a>
       {% else %}
         <a class="action primary" href="{{ url_for('challenges.listing') }}">Open CTFd</a>
+        <a class="action" href="{{ url_for('kn1ghts.index', workspace='author') }}">Author workspace</a>
       {% endif %}
     </div>
     <a class="preview-link" href="#room" data-nav="room">Preview detective room</a>
