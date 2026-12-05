@@ -272,20 +272,30 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
 
         def sustain(index):
             timings = []
+            failures = 0
             while time.monotonic() < deadline:
-                timings.append(download(index))
-            return timings
+                try:
+                    timings.append(download(index))
+                except (
+                    AssertionError,
+                    ValueError,
+                    zipfile.BadZipFile,
+                    requests.RequestException,
+                ):
+                    failures += 1
+            return timings, failures
 
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=args.clients) as pool:
-            durations = sorted(
-                duration
-                for timings in pool.map(sustain, range(min(args.clients, len(clients))))
-                for duration in timings
-            )
+            outcomes = list(pool.map(sustain, range(min(args.clients, len(clients)))))
+        durations = sorted(duration for timings, _ in outcomes for duration in timings)
+        failures = sum(failed for _, failed in outcomes)
         elapsed = time.monotonic() - started
+        attempts = len(durations) + failures
         sustained = {
             "completed": len(durations),
+            "failed": failures,
+            "error_rate": round(failures / attempts, 4) if attempts else None,
             "elapsed_seconds": round(elapsed, 3),
             "completed_per_second": round(len(durations) / elapsed, 3),
             "p95_ms": round(durations[math.ceil(0.95 * len(durations)) - 1] * 1000)
@@ -295,6 +305,7 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
         report["sustained_downloads"] = sustained
         Path("locked-mixed-load.json").write_text(json.dumps(report, indent=2) + "\n")
         print(json.dumps(sustained))
+        assert attempts and not failures, "Sustained download rehearsal failed"
     return provision_count
 
 
