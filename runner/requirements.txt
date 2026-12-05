@@ -1,4 +1,4 @@
-cryptography==45.0.6
+cryptography==51.0.1
 fastapi==0.133.1
 uvicorn==0.41.0
 docker==7.1.0

@@ -1,7 +1,7 @@
 FROM python:3.11-slim-bookworm
 WORKDIR /app
-COPY runner/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+COPY runner/requirements.lock /app/requirements.lock
+RUN pip install --no-cache-dir -r requirements.lock
 COPY runner /app/runner
 COPY locked_core /app/locked_core
 EXPOSE 9001

@@ -30,7 +30,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install -r requirements.txt -r requirements-locked.txt pytest==8.4.2
+      - run: pip install -r requirements.txt -r requirements-locked.txt pytest==8.4.2 pip-audit==2.10.1
+      - run: pip-audit --no-deps -r requirements.txt -r requirements-locked.txt
       - run: python -m pytest tests/kn1ghts/server tests/locked tests/api/v1/test_challenges.py tests/api/v1/test_csrf.py -q
   runner:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
@@ -40,7 +41,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install -r runner/requirements.txt pytest==8.4.2
+      - run: pip install -r runner/requirements.lock pytest==8.4.2 pip-audit==2.10.1
+      - run: pip-audit --no-deps -r runner/requirements.lock
       - run: docker build -t ctfd-locked-web:dev -f examples/web/Dockerfile .
       - run: docker build -t ctfd-locked-tcp:dev -f examples/tcp/Dockerfile .
       - run: python -m pytest tests_runner -q
@@ -60,7 +62,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install cryptography==45.0.6 requests==2.32.4
+      - run: pip install -r requirements-locked.txt
       - run: python scripts/locked_init.py
       - run: python scripts/locked_dev_cert.py
       - run: docker build -t ctfd-locked-web:dev -f examples/web/Dockerfile .
@@ -79,6 +81,39 @@ jobs:
           trap 'kill "$sampler" 2>/dev/null || true' EXIT
           python -u -m scripts.locked_stack_smoke --teams 100 --clients 16 --registration-burst 8 --provision-clients 4 --duration 30
 
+      - name: Set up Trivy
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.77.0
+
+      - name: Scan runtime and challenge images, including OS packages
+        run: |
+          set -euo pipefail
+          : > locked-image-digests.txt
+          : > locked-scan-errors.txt
+          findings=0
+          scan_errors=0
+          for image in ctfd-locked-platform:ci ctfd-locked-runner:ci ctfd-locked-web:dev ctfd-locked-tcp:dev mariadb:10.11 redis:7-alpine nginx:stable; do
+            report="trivy-${image//[:\/]/_}.json"
+            printf '%s ' "$image" >> locked-image-digests.txt
+            docker image inspect "$image" \
+              --format '{{.Id}} {{.RepoDigests}}' >> locked-image-digests.txt
+            if ! trivy image --no-progress --timeout 15m --scanners vuln \
+              --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 0 \
+              --format json --output "$report" "$image"; then
+              printf '%s\n' "$image" >> locked-scan-errors.txt
+              scan_errors=1
+              continue
+            fi
+            if jq -e '[.Results[]?.Vulnerabilities[]?] | length > 0' "$report" >/dev/null; then
+              printf 'Vulnerabilities found in %s\n' "$image"
+              findings=1
+            fi
+          done
+          if [ "$findings" -ne 0 ] || [ "$scan_errors" -ne 0 ]; then
+            exit 1
+          fi
+
       - name: Upload synthetic rehearsal measurements
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,6 +122,9 @@ jobs:
           path: |
             locked-mixed-load.json
             locked-container-samples.jsonl
+            locked-image-digests.txt
+            locked-scan-errors.txt
+            trivy-*.json
 
       - name: Collect container status on failure
         if: failure()

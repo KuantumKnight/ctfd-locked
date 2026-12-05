@@ -1,6 +1,7 @@
 name: ctfd-locked
 x-platform: &platform
   build: .
+  image: ctfd-locked-platform:ci
   env_file: .env.locked
   environment:
     DATABASE_URL: mysql+pymysql://ctfd:${MYSQL_PASSWORD:?Run scripts/locked_init.py}@db/ctfd
@@ -58,6 +59,7 @@ services:
     volumes: ["redis:/data"]
   runner:
     profiles: ["runner"]
+    image: ctfd-locked-runner:ci
     build:
       context: .
       dockerfile: runner/Dockerfile
