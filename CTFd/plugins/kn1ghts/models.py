@@ -243,3 +243,30 @@ class AuthorAudit(db.Model):
     action = db.Column(db.String(16), nullable=False)
     details = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class FairPlayReview(db.Model):
+    __tablename__ = "kn_fair_play_review"
+
+    decision_id = db.Column(db.Integer, primary_key=True)
+    team_id = db.Column(db.Integer, nullable=False, index=True)
+    proposer_id = db.Column(db.Integer, nullable=False)
+    rule_revision_id = db.Column(db.Integer, db.ForeignKey("kn_rules_revision.id"))
+    reviewer_id = db.Column(db.Integer)
+    kind = db.Column(db.String(12), nullable=False)
+    points = db.Column(db.Integer)
+    award_id = db.Column(db.Integer, unique=True)
+    active = db.Column(db.Boolean, nullable=False, default=False)
+    reversal_by = db.Column(db.Integer)
+    reversal_reason = db.Column(db.Text)
+
+
+class StandingsSnapshot(db.Model):
+    __tablename__ = "kn_standings_snapshot"
+
+    freeze = db.Column(db.BigInteger, primary_key=True, autoincrement=False)
+    captured_at = db.Column(db.DateTime, nullable=False)
+    state = db.Column(db.String(8), nullable=False)
+    version = db.Column(db.Integer, nullable=False)
+    rows = db.Column(db.JSON, nullable=False)
+    values = db.Column(db.JSON, nullable=False)

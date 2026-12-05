@@ -82,7 +82,11 @@ def payload():
 def admin(f):
     @functools.wraps(f)
     def wrapped(*args, **kwargs):
-        if not is_admin():
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+            user = get_current_user()
+            if user is None or user.type != "admin" or user.banned:
+                abort(403)
+        elif not is_admin():
             abort(403)
         return f(*args, **kwargs)
 
@@ -105,10 +109,13 @@ def plain_text(value, maximum=2000):
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
         abort(400, "Required text is empty or exceeds its limit")
     value = nh3.clean(value, tags=set(), attributes={}, strip_comments=True).strip()
+    if not value:
+        abort(400, "Required plain text is empty")
     if (
         re.search(
             r"CTF\{|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b(?:\d{1,3}\.){3}\d{1,3}\b|Bearer\s",
             value,
+            flags=re.IGNORECASE,
         )
         or "://" in value
     ):
@@ -181,13 +188,69 @@ def published_records():
         days=service.setting("retention_days", 30)
     ):
         return []
-    decisions = Decision.query.filter_by(published=True, overturned=False)
-    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        decisions = decisions.filter(Decision.challenge_id.is_(None))
-    records = [
-        service.public_record(d)
-        for d in decisions.order_by(Decision.decided_at.desc()).limit(200)
-    ]
+    event_enabled = current_app.config.get("KN1GHTS_EVENT_ENABLED")
+    decisions = Decision.query.filter_by(published=True)
+    if event_enabled:
+        from CTFd.plugins.kn1ghts.fairplay import (
+            FairPlayReview,
+            reviewed_public_decisions,
+        )
+
+        if get_config("account_visibility") != "public":
+            return []
+        decisions = (
+            reviewed_public_decisions(decisions)
+            .join(Teams, Teams.id == Decision.team_id)
+            .filter(Teams.hidden.is_(False), Teams.banned.is_(False))
+        )
+    else:
+        decisions = decisions.filter_by(overturned=False)
+    rows = (
+        decisions.order_by(Decision.decided_at.desc(), Decision.id.desc())
+        .limit(200)
+        .all()
+    )
+    records = [service.public_record(row) for row in rows]
+    active = (
+        {
+            decision_id
+            for (decision_id,) in FairPlayReview.query.with_entities(
+                FairPlayReview.decision_id
+            ).filter(
+                FairPlayReview.decision_id.in_([row.id for row in rows]),
+                FairPlayReview.active.is_(True),
+            )
+        }
+        if event_enabled
+        else set()
+    )
+    for item in records:
+        if event_enabled:
+            item["challenge"] = None
+            appeal_status = item["appeal_status"]
+            item["status"] = (
+                "overturned"
+                if appeal_status == "overturned"
+                else (
+                    "upheld"
+                    if appeal_status == "upheld" or item["id"] in active
+                    else "published"
+                )
+            )
+            if appeal_status == "overturned":
+                item.update(
+                    summary="The decision was overturned on appeal.",
+                    rule="",
+                    penalty="",
+                )
+    return redact_record_names(records)
+
+
+def redact_record_names(records):
+    from CTFd.utils import get_config
+
+    if not records:
+        return records
     # Free-form summaries must also obey changing identity visibility settings.
     private_names = [
         t.name
@@ -204,6 +267,8 @@ def published_records():
     ]
     for item in records:
         for field in ("summary", "rule", "penalty"):
+            if field not in item:
+                continue
             for name in private_names:
                 if name:
                     item[field] = re.sub(
@@ -220,14 +285,17 @@ def records_api():
 @bp.post("/api/v1/locked/records/<int:decision_id>/appeal")
 def appeal(decision_id):
     user, team = service.actor()
-    service.lock_team(team.id)
+    team = service.lock_team(team.id)
     candidates = Decision.query.filter_by(
         id=decision_id, team_id=team.id, published=True, overturned=False
     )
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        candidates = candidates.filter(Decision.challenge_id.is_(None))
+        from CTFd.plugins.kn1ghts.fairplay import authorize_appeal, owned_decisions
+
+        authorize_appeal(user, team)
+        candidates = owned_decisions(candidates)
     decision = candidates.with_for_update().first_or_404()
-    if Appeal.query.filter_by(decision_id=decision.id).first():
+    if Appeal.query.filter_by(decision_id=decision.id).with_for_update().first():
         abort(
             409,
             "An appeal has already been submitted; contact the organizer for follow-up",
@@ -254,21 +322,32 @@ def appeal(decision_id):
 @bp.get("/api/v1/locked/records/mine")
 def my_records():
     _, team = service.actor()
-    decisions = Decision.query.filter_by(
-        team_id=team.id, published=True, overturned=False
-    )
+    decisions = Decision.query.filter_by(team_id=team.id)
     if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
-        decisions = decisions.filter(Decision.challenge_id.is_(None))
+        from CTFd.plugins.kn1ghts.fairplay import owned_decisions, retention_open
+
+        if not retention_open():
+            return output([])
+        decisions = owned_decisions(decisions).filter(
+            db.or_(Decision.published.is_(True), Decision.overturned.is_(True))
+        )
+    else:
+        decisions = decisions.filter_by(published=True, overturned=False)
+    records = [
+        {
+            "id": d.id,
+            "category": d.category,
+            "summary": (
+                "The decision was overturned on appeal." if d.overturned else d.summary
+            ),
+            "appeal_status": d.appeal_status,
+        }
+        for d in decisions
+    ]
     return output(
-        [
-            {
-                "id": d.id,
-                "category": d.category,
-                "summary": d.summary,
-                "appeal_status": d.appeal_status,
-            }
-            for d in decisions
-        ]
+        redact_record_names(records)
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED")
+        else records
     )
 
 
@@ -794,7 +873,7 @@ def timeline():
 @bp.patch("/api/v1/locked/admin/incidents/<int:incident_id>")
 @admin
 def review(incident_id):
-    row = Incident.query.get_or_404(incident_id)
+    row = Incident.query.filter_by(id=incident_id).with_for_update().first_or_404()
     data = payload()
     status = data.get("status", row.status)
     if status not in (
@@ -810,6 +889,10 @@ def review(incident_id):
     notes = data.get("notes", row.notes)
     if not isinstance(notes, str) or len(notes) > 5000:
         abort(400)
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.fairplay import may_review
+
+        may_review(row, status)
     row.status, row.notes = status, redact_flags(notes)
     decision = Decision.query.filter_by(incident_id=row.id).with_for_update().first()
     if decision and decision.published and status != "confirmed":
@@ -841,7 +924,11 @@ def decision_create(incident_id):
         abort(409, "Operational alerts cannot become public competition violations")
     if incident.status != "confirmed":
         abort(409, "Confirm the incident before recording a decision")
-    if Decision.query.filter_by(incident_id=incident.id).first():
+    if (
+        Decision.query.filter_by(incident_id=incident.id)
+        .with_for_update(read=True)
+        .first()
+    ):
         abort(409, "A decision already exists")
     data = payload()
     row = Decision(
@@ -855,11 +942,16 @@ def decision_create(incident_id):
     )
     db.session.add(row)
     db.session.flush()
+    details = {"decision_id": row.id}
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.fairplay import register_review
+
+        details["sanction"] = register_review(row, get_current_user(), data)
     service.event(
         "decision.created",
         row.team_id,
         user_id=get_current_user().id,
-        details={"decision_id": row.id},
+        details=details,
     )
     db.session.commit()
     return output({"id": row.id, "published": False}, 201)
@@ -869,6 +961,16 @@ def decision_create(incident_id):
 @admin
 def decisions():
     rows = Decision.query.order_by(Decision.id.desc()).limit(200).all()
+    reviews = {}
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.fairplay import FairPlayReview, approval_view
+
+        reviews = {
+            r.decision_id: approval_view(r)
+            for r in FairPlayReview.query.filter(
+                FairPlayReview.decision_id.in_([row.id for row in rows])
+            )
+        }
     return output(
         [
             dict(
@@ -877,6 +979,7 @@ def decisions():
                 overturned=d.overturned,
                 incident_id=d.incident_id,
                 team_id=d.team_id,
+                sanction=reviews.get(d.id),
                 appeal=(
                     Appeal.query.filter_by(decision_id=d.id).first().statement
                     if Appeal.query.filter_by(decision_id=d.id).first()
@@ -891,6 +994,17 @@ def decisions():
 @bp.patch("/api/v1/locked/admin/decisions/<int:decision_id>")
 @admin
 def decision_update(decision_id):
+    event_enabled = current_app.config.get("KN1GHTS_EVENT_ENABLED")
+    if event_enabled:
+        identity = (
+            Decision.query.with_entities(Decision.team_id, Decision.incident_id)
+            .filter_by(id=decision_id)
+            .first_or_404()
+        )
+        service.lock_team(identity.team_id)
+        Incident.query.filter_by(
+            id=identity.incident_id
+        ).with_for_update().first_or_404()
     row = Decision.query.filter_by(id=decision_id).with_for_update().first_or_404()
     data = payload()
     action = data.get("action", "edit")
@@ -901,7 +1015,14 @@ def decision_update(decision_id):
         "published": row.published,
         "appeal_status": row.appeal_status,
     }
-    if action == "publish":
+    details = {}
+    if event_enabled:
+        from CTFd.plugins.kn1ghts.fairplay import update_reviewed_decision
+
+        details = update_reviewed_decision(
+            row, get_current_user(), action, data, plain_text
+        )
+    elif action == "publish":
         if row.overturned or Incident.query.get(row.incident_id).status != "confirmed":
             abort(409, "Only confirmed decisions can be published")
         row.published, row.published_at = True, utcnow()
@@ -932,6 +1053,7 @@ def decision_update(decision_id):
         user_id=get_current_user().id,
         details={
             "decision_id": row.id,
+            **details,
             "previous": previous,
             "current": {
                 "rule": row.rule,
@@ -943,8 +1065,17 @@ def decision_update(decision_id):
         },
     )
     db.session.commit()
+    if event_enabled:
+        from CTFd.cache import clear_standings
+
+        clear_standings()
     return output(
-        {"id": row.id, "published": row.published, "appeal_status": row.appeal_status}
+        {
+            "id": row.id,
+            "published": row.published,
+            "appeal_status": row.appeal_status,
+            **details,
+        }
     )
 
 

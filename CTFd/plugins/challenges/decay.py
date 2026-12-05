@@ -37,8 +37,9 @@ def get_solve_count(challenge):
     return solve_count
 
 
-def linear(challenge):
-    solve_count = get_solve_count(challenge)
+def linear(challenge, solve_count=None):
+    if solve_count is None:
+        solve_count = get_solve_count(challenge)
 
     # If the solve count is 0 we shouldn't manipulate the solve count to
     # let the math update back to normal
@@ -56,8 +57,11 @@ def linear(challenge):
     return value
 
 
-def logarithmic(challenge):
-    solve_count = get_solve_count(challenge)
+def logarithmic(challenge, solve_count=None):
+    if solve_count is None:
+        solve_count = get_solve_count(challenge)
+        if challenge.decay == 0:
+            challenge.decay = 1
 
     # If the solve count is 0 we shouldn't manipulate the solve count to
     # let the math update back to normal
@@ -67,14 +71,12 @@ def logarithmic(challenge):
 
     # Handle situations where admins have entered a 0 decay
     # This is invalid as it can cause a division by zero
-    if challenge.decay == 0:
-        challenge.decay = 1
+    decay = 1 if challenge.decay == 0 else challenge.decay
 
     # It is important that this calculation takes into account floats.
     # Hence this file uses from __future__ import division
     value = (
-        ((challenge.minimum - challenge.initial) / (challenge.decay**2))
-        * (solve_count**2)
+        ((challenge.minimum - challenge.initial) / (decay**2)) * (solve_count**2)
     ) + challenge.initial
 
     value = math.ceil(value)

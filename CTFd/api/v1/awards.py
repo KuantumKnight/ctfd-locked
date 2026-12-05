@@ -1,6 +1,6 @@
 from typing import List
 
-from flask import request
+from flask import abort, current_app, request
 from flask_restx import Namespace, Resource
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -166,6 +166,11 @@ class Award(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, award_id):
+        if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+            from CTFd.plugins.kn1ghts.fairplay import protected_award
+
+            if protected_award(award_id):
+                abort(409, "Use the Fair Play appeal workflow for this award.")
         award = Awards.query.filter_by(id=award_id).first_or_404()
         db.session.delete(award)
         db.session.commit()

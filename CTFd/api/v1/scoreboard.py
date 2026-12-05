@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from flask import request
+from flask import current_app, request
 from flask_restx import Namespace, Resource
 from sqlalchemy import select
 
@@ -24,7 +24,11 @@ scoreboard_namespace = Namespace(
 class ScoreboardList(Resource):
     @check_account_visibility
     @check_score_visibility
-    @cache.cached(timeout=60, key_prefix=make_cache_key)
+    @cache.cached(
+        timeout=60,
+        key_prefix=make_cache_key,
+        unless=lambda: current_app.config.get("KN1GHTS_EVENT_ENABLED"),
+    )
     def get(self):
         standings = get_standings()
         response = []

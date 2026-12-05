@@ -1,6 +1,6 @@
 from typing import List
 
-from flask import request
+from flask import abort, current_app, request
 from flask_restx import Namespace, Resource
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -35,6 +35,17 @@ configs_namespace.schema_model(
 configs_namespace.schema_model(
     "ConfigListSuccessResponse", ConfigListSuccessResponse.apidoc()
 )
+
+
+def protect_event_freeze(*keys):
+    if "freeze" in keys and current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.standings import current_snapshot
+
+        if current_snapshot() is not None:
+            abort(
+                409,
+                "Use the audited KN1GHTS standings workflow after the freeze boundary.",
+            )
 
 
 @configs_namespace.route("")
@@ -85,6 +96,7 @@ class ConfigList(Resource):
     )
     def post(self):
         req = request.get_json()
+        protect_event_freeze(req.get("key"))
         schema = ConfigSchema()
         response = schema.load(req)
 
@@ -112,6 +124,7 @@ class ConfigList(Resource):
         req = request.get_json()
         schema = ConfigSchema()
 
+        protect_event_freeze(*req)
         for key, value in req.items():
             response = schema.load({"key": key, "value": value})
             if response.errors:
@@ -156,6 +169,7 @@ class Config(Resource):
         },
     )
     def patch(self, config_key):
+        protect_event_freeze(config_key, request.get_json().get("key"))
         config = Configs.query.filter_by(key=config_key).first()
         data = request.get_json()
         if config:
@@ -187,6 +201,7 @@ class Config(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, config_key):
+        protect_event_freeze(config_key)
         config = Configs.query.filter_by(key=config_key).first_or_404()
 
         db.session.delete(config)
