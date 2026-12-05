@@ -12,6 +12,7 @@
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/announcements.js') }}"></script>
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/preview.js') }}"></script>
   <script type="module" src="{{ url_for('kn1ghts.static', filename='js/standings.js') }}"></script>
+  <script type="module" src="{{ url_for('kn1ghts.static', filename='js/fair-play-review.js') }}"></script>
 </head>
 <body>
   <main class="wave-console" data-wave-console data-nonce="{{ Session.nonce }}">
@@ -21,6 +22,7 @@
         <a class="action" href="#announcement-console">Announcements</a>
         <a class="action" href="#operator-review">Mission review</a>
         <a class="action" href="#standings-control">Standings</a>
+        <a class="action" href="#fair-play-review">Fair Play review</a>
         <a class="action" href="{{ url_for('kn1ghts.index') }}">Agency home</a>
       </div>
     </header>
@@ -36,6 +38,42 @@
         <button class="action primary" type="submit">Confirm standings transition</button>
       </form>
       <p role="status" data-standings-command-status></p>
+    </section>
+    <section class="wave-panel" id="fair-play-review" data-fair-play-review data-actor="{{ Session.id }}" aria-labelledby="fair-play-review-heading">
+      <h2 id="fair-play-review-heading">Fair Play review</h2>
+      <div class="kn-list-actions">
+        <a class="action" href="{{ url_for('locked.dashboard') }}">Open Locked incident queue</a>
+        <button type="button" class="action" data-fair-play-load>Load decision reviews</button>
+      </div>
+      <p role="status" data-fair-play-status></p>
+      <div data-fair-play-controls hidden>
+        <details>
+          <summary>Propose a decision on a confirmed incident</summary>
+          <form data-fair-play-propose>
+            <label for="review-incident">Confirmed Locked incident ID</label>
+            <input id="review-incident" type="number" name="incident" min="1" max="2147483647" required />
+            <label for="review-rule">Competition rule</label>
+            <input id="review-rule" name="rule" maxlength="2000" required />
+            <label for="review-summary">Reviewed public summary</label>
+            <textarea id="review-summary" name="summary" maxlength="2000" rows="3" required></textarea>
+            <p>Use a neutral summary and keep private evidence in the Locked incident queue.</p>
+            <label for="review-penalty">Decision description</label>
+            <input id="review-penalty" name="penalty" maxlength="500" required />
+            <label for="review-sanction">Proposed sanction</label>
+            <select id="review-sanction" name="kind">
+              <option value="none">Disclosure only</option>
+              <option value="points">Points deduction</option>
+              <option value="disqualify">Disqualification</option>
+            </select>
+            <div data-fair-play-points hidden>
+              <label for="review-points">Points to deduct</label>
+              <input id="review-points" name="points" type="number" min="1" max="2147483647" disabled />
+            </div>
+            <button class="action primary" type="submit">Record private proposal</button>
+          </form>
+        </details>
+        <div data-fair-play-decisions></div>
+      </div>
     </section>
     <p role="status" data-wave-status></p>
     <button class="action" type="button" data-wave-refresh>Refresh waves</button>

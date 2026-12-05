@@ -81,3 +81,152 @@
 .kn-native-fallback summary {
   min-height: 44px;
 }
+
+.kn-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 16px;
+  margin-block: 12px;
+}
+
+.kn-poster {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: clamp(16px, 3vw, 24px);
+  background: #d8c7a2;
+  color: #28251f;
+  border: 1px solid #8f7d57;
+  border-top: 4px solid #8f7d57;
+  overflow-wrap: anywhere;
+}
+
+.kn-poster-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kn-poster-stamp {
+  padding: 4px 8px;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  text-transform: uppercase;
+  font:
+    700 0.82rem/1.4 ui-monospace,
+    monospace;
+}
+
+.kn-poster[data-poster-state="pending"] .kn-poster-stamp,
+.kn-poster[data-poster-state="disqualified"] .kn-poster-stamp {
+  color: #70271f;
+}
+
+.kn-poster[data-poster-state="disqualified"] .kn-poster-header img {
+  opacity: 0.65;
+}
+
+.kn-poster[data-poster-state="disqualified"] {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 5px),
+    94% 100%,
+    87% calc(100% - 5px),
+    77% 100%,
+    69% calc(100% - 5px),
+    58% 100%,
+    48% calc(100% - 5px),
+    39% 100%,
+    30% calc(100% - 5px),
+    20% 100%,
+    11% calc(100% - 5px),
+    4% 100%,
+    0 calc(100% - 5px)
+  );
+}
+
+.kn-poster[data-poster-state="disqualified"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 17px auto auto 32px;
+  width: 33px;
+  height: 50px;
+  background: linear-gradient(
+    132deg,
+    transparent 45%,
+    #70271f 46% 51%,
+    transparent 52%
+  );
+}
+
+.kn-poster[data-poster-state="overturned"] {
+  border-top-color: #35604b;
+}
+
+.kn-poster[data-poster-state="overturned"] .kn-poster-stamp {
+  color: #234b36;
+}
+
+.kn-poster dl,
+.kn-poster dd {
+  margin: 0;
+}
+
+.kn-poster dt {
+  font-weight: 700;
+}
+
+.kn-poster dd + dt {
+  margin-top: 8px;
+}
+
+.kn-public-summary {
+  white-space: pre-wrap;
+}
+
+.kn-appeals,
+[data-fair-play-controls],
+.kn-review-card {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kn-appeals,
+.kn-review-card {
+  padding: 16px;
+  border: 1px solid #59616a;
+  background: #1b2229;
+}
+
+.kn-appeals .action,
+.kn-review-card .action {
+  justify-self: start;
+}
+
+.kn-appeals form {
+  display: grid;
+  gap: 8px;
+}
+
+.kn-appeals select,
+.kn-appeals textarea {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  background: #141a20;
+  color: #e7e1d3;
+  border: 1px solid #59616a;
+  border-radius: 4px;
+  font: inherit;
+}
+
+[data-fair-play-decisions] {
+  display: grid;
+  gap: 12px;
+}

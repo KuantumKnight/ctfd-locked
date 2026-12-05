@@ -12,6 +12,7 @@ const sourceLinks = new Map();
 let dossierModule;
 let phoneModule;
 let standingsModule;
+let boardModule;
 let current;
 
 function preparePhone() {
@@ -53,6 +54,15 @@ function showRoute({ focus = false } = {}) {
   for (const [key, view] of views) view.hidden = next !== key;
   if (inRoom) preparePhone();
   if (next === "missions") prepareDossier(views.get(next));
+  if (next === "board" && !boardModule) {
+    const board = views.get(next);
+    boardModule = import("./board.js")
+      .then(({ mountBoard }) => mountBoard(board))
+      .catch(() => {
+        board.querySelector("[data-wanted-posters]").textContent =
+          "The board could not load. Refresh the page to try again.";
+      });
+  }
   if (next === "standings" && !standingsModule) {
     const result = views.get(next).querySelector("[data-standings-table]");
     standingsModule = import("./standings.js")
