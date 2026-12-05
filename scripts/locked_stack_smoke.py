@@ -3,13 +3,14 @@ import argparse
 import base64
 import io
 import json
+import math
 import re
 import secrets
 import subprocess
 import tempfile
 import time
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import requests
@@ -136,15 +137,205 @@ def web_evidence(grant, ca):
         return solve_records(json.loads(evidence_path.read_bytes()))
 
 
+def mixed_load(args, clients, flags, downloads, challenge, web):
+    """Measure completed workflows through the disposable TLS edge."""
+
+    def register(index):
+        with requests.Session() as client:
+            client.trust_env = False
+            client.verify = args.ca
+            page = client.get(args.base + "/register", timeout=20)
+            page.raise_for_status()
+            response = client.post(
+                args.base + "/register",
+                data={
+                    "name": f"rehearsal-{index}",
+                    "email": f"rehearsal-{index}@example.test",
+                    "password": secrets.token_urlsafe(24),
+                    "nonce": nonce(page.text),
+                },
+                allow_redirects=False,
+                timeout=20,
+            )
+            assert (
+                response.is_redirect
+            ), f"Registration returned HTTP {response.status_code}"
+            assert api(client, args.base, "/users/me")["name"] == f"rehearsal-{index}"
+
+    def download(index):
+        client = clients[index]
+        start = time.monotonic()
+        response = client.get(args.base + downloads[index], timeout=20)
+        response.raise_for_status()
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            assert (
+                solve_records(json.loads(archive.read("events.json"))) == flags[index]
+            )
+        return time.monotonic() - start
+
+    def download_and_submit(index):
+        downloaded = download(index)
+        client = clients[index]
+        started = time.monotonic()
+        assert (
+            api(
+                client,
+                args.base,
+                "/challenges/attempt",
+                "POST",
+                {"challenge_id": challenge, "submission": flags[index]},
+            )["status"]
+            == "correct"
+        )
+        return {
+            "download": downloaded,
+            "submission": time.monotonic() - started,
+        }
+
+    def provision(index):
+        client = clients[index]
+        path = f"/locked/challenges/{web}/instance"
+        api(client, args.base, path, "POST", {})
+        instance = wait_for(
+            lambda: api(client, args.base, path),
+            lambda row: row["status"] == "running",
+        )
+        ready = time.monotonic()
+        api(client, args.base, f"/locked/instances/{instance['id']}/stop", "POST", {})
+        wait_for(
+            lambda: api(client, args.base, path),
+            lambda row: row["status"] == "stopped",
+        )
+        return ready
+
+    samples = {"registration": [], "download": [], "submission": [], "provision": []}
+    errors = []
+
+    def timed(operation, run, index):
+        start = time.monotonic()
+        result = run(index)
+        if operation == "provision":
+            return {operation: result - start}
+        if operation == "registration":
+            return {operation: time.monotonic() - start}
+        return result
+
+    # Reserve distinct sessions for instance requests while other clients score.
+    # Eight registrations fit inside the native single-IP registration window.
+    started = time.monotonic()
+    provision_count = min(args.provision_clients, len(clients) - 2)
+    with ThreadPoolExecutor(max_workers=args.clients) as pool:
+        futures = {
+            pool.submit(timed, operation, run, index): operation
+            for operation, run, indexes in (
+                ("provision", provision, range(provision_count)),
+                ("registration", register, range(args.registration_burst)),
+                (
+                    "download_and_submit",
+                    download_and_submit,
+                    range(provision_count, len(clients) - 1),
+                ),
+            )
+            for index in indexes
+        }
+        for future in as_completed(futures):
+            try:
+                for name, duration in future.result().items():
+                    samples[name].append(duration)
+            except (AssertionError, RuntimeError, requests.RequestException) as error:
+                errors.append(
+                    {"operation": futures[future], "type": type(error).__name__}
+                )
+    elapsed = time.monotonic() - started
+    metrics = {
+        name: {
+            "completed": len(values),
+            "completed_per_second": round(len(values) / elapsed, 3),
+            "p95_ms": round(sorted(values)[math.ceil(0.95 * len(values)) - 1] * 1000)
+            if values
+            else None,
+        }
+        for name, values in samples.items()
+    }
+    report = {
+        "concurrency_limit": args.clients,
+        "elapsed_seconds": round(elapsed, 3),
+        "workflow_error_rate": round(len(errors) / len(futures), 4),
+        "errors": errors,
+        "workflows": metrics,
+    }
+    Path("locked-mixed-load.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report))
+    assert not errors, "Mixed synthetic workload failed; see locked-mixed-load.json"
+    if args.duration:
+        deadline = time.monotonic() + args.duration
+
+        def sustain(index):
+            timings = []
+            failures = 0
+            while time.monotonic() < deadline:
+                try:
+                    timings.append(download(index))
+                except (
+                    AssertionError,
+                    ValueError,
+                    zipfile.BadZipFile,
+                    requests.RequestException,
+                ):
+                    failures += 1
+            return timings, failures
+
+        started = time.monotonic()
+        with ThreadPoolExecutor(max_workers=args.clients) as pool:
+            outcomes = list(pool.map(sustain, range(min(args.clients, len(clients)))))
+        durations = sorted(duration for timings, _ in outcomes for duration in timings)
+        failures = sum(failed for _, failed in outcomes)
+        elapsed = time.monotonic() - started
+        attempts = len(durations) + failures
+        sustained = {
+            "completed": len(durations),
+            "failed": failures,
+            "error_rate": round(failures / attempts, 4) if attempts else None,
+            "elapsed_seconds": round(elapsed, 3),
+            "completed_per_second": round(len(durations) / elapsed, 3),
+            "p95_ms": round(durations[math.ceil(0.95 * len(durations)) - 1] * 1000)
+            if durations
+            else None,
+        }
+        report["sustained_downloads"] = sustained
+        Path("locked-mixed-load.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(sustained))
+        assert attempts and not failures, "Sustained download rehearsal failed"
+    return provision_count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="https://localhost:8444")
     parser.add_argument("--ca", default="deploy/secrets/dev.crt")
     parser.add_argument("--teams", type=int, default=100)
+    parser.add_argument("--clients", type=int, default=16)
+    parser.add_argument("--registration-burst", type=int, default=8)
+    parser.add_argument("--provision-clients", type=int, default=4)
+    parser.add_argument(
+        "--duration",
+        type=float,
+        default=0,
+        help="Sustained download seconds after the mixed burst",
+    )
     args = parser.parse_args()
-    if not 4 <= args.teams <= 100 or args.base != "https://localhost:8444":
+    if not (
+        1 <= args.clients <= 128
+        and 0 <= args.registration_burst <= 10
+        and 0 <= args.provision_clients < args.clients
+        and 0 <= args.duration <= 900
+    ):
         parser.error(
-            "This test only supports the local disposable development stack and 4–100 teams"
+            "Use 1–128 clients, 0–10 registrations, fewer provisioning clients than total clients, and 0–900 seconds"
+        )
+    if not 4 <= args.teams <= 1000 or args.base != "https://localhost:8444":
+        parser.error(
+            "This test only supports the local disposable development stack and 4–1000 teams"
         )
     started = time.monotonic()
     admin = requests.Session()
@@ -185,7 +376,7 @@ def main():
             "manifest": {"generator": "forensic-v1"},
         },
     )["id"]
-    clients, flags, team_ids = [], [], []
+    clients, flags, team_ids, downloads = [], [], [], []
     for index in range(args.teams):
         name = f"smoke-{index}"
         team = api(
@@ -228,6 +419,7 @@ def main():
         clients.append(client)
         flags.append(flag)
         team_ids.append(team["id"])
+        downloads.append(artifact["download"])
     assert len(set(flags)) == args.teams
 
     def score(item):
@@ -240,11 +432,24 @@ def main():
             {"challenge_id": challenge, "submission": flag},
         )["status"]
 
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        assert all(
-            status == "correct"
-            for status in pool.map(score, zip(clients[:-1], flags[:-1]))
-        )
+    web = api(
+        admin,
+        args.base,
+        "/challenges",
+        "POST",
+        {
+            "name": "Private web smoke",
+            "description": "Decode evidence",
+            "value": 100,
+            "category": "web",
+            "type": "locked",
+            "state": "visible",
+            "manifest": {"template": "web-example", "protocol": "web"},
+        },
+    )["id"]
+    provision_count = mixed_load(args, clients, flags, downloads, challenge, web)
+    for index in range(provision_count):
+        assert score((clients[index], flags[index])) == "correct"
     target = clients[-1]
     for flag in flags[:3]:
         assert (
@@ -279,21 +484,6 @@ def main():
         )["status"]
         == "correct"
     )
-    web = api(
-        admin,
-        args.base,
-        "/challenges",
-        "POST",
-        {
-            "name": "Private web smoke",
-            "description": "Decode evidence",
-            "value": 100,
-            "category": "web",
-            "type": "locked",
-            "state": "visible",
-            "manifest": {"template": "web-example", "protocol": "web"},
-        },
-    )["id"]
     path = f"/locked/challenges/{web}/instance"
     api(clients[0], args.base, path, "POST", {})
     instance = wait_for(

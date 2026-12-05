@@ -67,7 +67,26 @@ jobs:
       - run: docker build -t ctfd-locked-tcp:dev -f examples/tcp/Dockerfile .
       - run: docker compose --env-file .env.locked -f compose.locked.yml --profile runner up --build --wait --wait-timeout 240 -d
       - name: Exercise full stack (100 teams)
-        run: python -u -m scripts.locked_stack_smoke --teams 100
+        run: |
+          (
+            while true; do
+              docker stats --no-stream --format '{{json .}}' |
+                jq -c --arg observed_at "$(date -u +%FT%TZ)" '. + {observed_at: $observed_at}'
+              sleep 5
+            done
+          ) > locked-container-samples.jsonl &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true' EXIT
+          python -u -m scripts.locked_stack_smoke --teams 100 --clients 16 --registration-burst 8 --provision-clients 4 --duration 30
+
+      - name: Upload synthetic rehearsal measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: locked-stack-measurements
+          path: |
+            locked-mixed-load.json
+            locked-container-samples.jsonl
 
       - name: Collect container status on failure
         if: failure()

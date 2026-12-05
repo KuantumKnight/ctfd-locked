@@ -5,6 +5,7 @@ from threading import Barrier
 import pytest
 
 from CTFd.models import Admins, Awards, Challenges, Solves, Teams, Users, db
+from CTFd.plugins.kn1ghts.jobs import process_close
 from CTFd.plugins.kn1ghts.models import FairPlayReview, StandingsSnapshot
 from CTFd.plugins.locked.models import Appeal, Decision, Event, Incident, Restriction
 from CTFd.utils import set_config
@@ -182,16 +183,17 @@ def test_freeze_pagination_dynamic_values_and_native_parity(standings_app, monke
 
 
 @pytest.mark.parametrize(
-    "sanction, restricted",
+    "sanction, restricted, finalize",
     [
-        ({"kind": "points", "points": 25}, True),
-        ({"kind": "disqualify"}, True),
-        ({"kind": "none"}, True),
-        ({"kind": "none"}, False),
+        ({"kind": "points", "points": 25}, True, False),
+        ({"kind": "disqualify"}, True, False),
+        ({"kind": "disqualify"}, False, True),
+        ({"kind": "none"}, True, False),
+        ({"kind": "none"}, False, False),
     ],
 )
 def test_review_restriction_appeal_and_score_reconciliation(
-    standings_app, tmp_path, monkeypatch, sanction, restricted
+    standings_app, tmp_path, monkeypatch, sanction, restricted, finalize
 ):
     app, (alpha, bravo, _) = standings_app
     disqualified = sanction["kind"] == "disqualify"
@@ -338,6 +340,19 @@ def test_review_restriction_appeal_and_score_reconciliation(
     pending = response(outside.get(API + "/wanted"))["items"][0]
     assert pending["appeal_status"] == "under_appeal"
     assert pending["disqualified"] is disqualified
+    if finalize:
+        app.config["KN1GHTS_EVENT_END"] = boundary.replace(tzinfo=timezone.utc)
+        with app.app_context():
+            assert process_close()
+        final = response(outside.get(API + "/standings"))
+        assert final["state"] == "final"
+        assert [row["name"] for row in final["items"]] == ["Bravo"]
+        assert [row["name"] for row in response(outside.get("/api/v1/scoreboard"))] == [
+            "Bravo"
+        ]
+        assert (
+            response(outside.get(API + "/wanted"))["items"][0]["disqualified"] is True
+        )
     resolution = "Synthetic false positive."
     assert (
         patch(owner, decision_url, action="overturn", resolution=resolution).status_code
@@ -353,7 +368,10 @@ def test_review_restriction_appeal_and_score_reconciliation(
             is disqualified
         )
     response(patch(reviewer, decision_url, action="overturn", resolution=resolution))
-    assert response(outside.get(API + "/standings"))["items"][0] == {
+    restored = response(outside.get(API + "/standings"))
+    if finalize:
+        assert restored["state"] == "final"
+    assert restored["items"][0] == {
         "rank": 1,
         "name": "Alpha",
         "score": 100,
