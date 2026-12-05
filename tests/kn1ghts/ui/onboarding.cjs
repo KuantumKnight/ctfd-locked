@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 
 const origin = "http://kn1ghts.test";
 const entry = origin + "/kn1ghts/";
@@ -134,9 +134,7 @@ async function run() {
   const markup = output.slice(output.indexOf("<!doctype html>"));
   assert(markup.includes("data-onboarding"));
   if (screenshots) fs.mkdirSync(screenshots, { recursive: true });
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     for (const width of [1440, 375]) {
       const page = await browser.newPage({

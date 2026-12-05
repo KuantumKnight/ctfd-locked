@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const {
   entry,
   render,
@@ -111,9 +111,7 @@ async function attempt(page, result) {
 
 async function main() {
   const markup = render("dossier");
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     for (const width of [1440, 375]) {
       const page = await browser.newPage({

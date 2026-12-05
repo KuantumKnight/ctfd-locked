@@ -106,6 +106,7 @@ export function mountOnboarding(
   let revision;
   let busy = false;
   let resume = start;
+  let rulesTrigger;
 
   for (const [line] of dialogue) {
     const item = document.createElement("li");
@@ -195,8 +196,7 @@ export function mountOnboarding(
       }
     }
     if (viewer.rules_required) await showRules();
-    else if (location.hash === "#outro" && !enterWhenCleared)
-      dialog.close();
+    else if (location.hash === "#outro" && !enterWhenCleared) dialog.close();
     else if (
       !enterWhenCleared &&
       viewer.mode === "native" &&
@@ -307,6 +307,10 @@ export function mountOnboarding(
   dialog.addEventListener("cancel", (event) => {
     if (busy || close.hidden || rulesPanel.hidden) event.preventDefault();
   });
+  dialog.addEventListener("close", () => {
+    if (rulesTrigger?.getClientRects().length) rulesTrigger.focus();
+    rulesTrigger = undefined;
+  });
   dialog.addEventListener("keydown", (event) => {
     if (
       event.defaultPrevented ||
@@ -328,9 +332,11 @@ export function mountOnboarding(
       if (!terminal(viewer.intro_state)) await start();
       else await showRules(!viewer.rules_required);
     }
-    button.addEventListener("click", () =>
-      run(readCurrentRules, readCurrentRules),
-    );
+    button.addEventListener("click", () => {
+      if (busy) return;
+      rulesTrigger = button;
+      void run(readCurrentRules, readCurrentRules);
+    });
   }
   for (const button of document.querySelectorAll("[data-switch-native]")) {
     button.addEventListener("click", () =>

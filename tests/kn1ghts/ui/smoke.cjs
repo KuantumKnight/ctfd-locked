@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const { event, fixtureAdapter } = require("./bootstrap-mock.cjs");
 
 const plugin = path.resolve(__dirname, "../../../CTFd/plugins/kn1ghts");
@@ -26,8 +26,7 @@ async function main() {
     { encoding: "utf8" },
   );
   for (const width of [1440, 375]) {
-    const browser = await chromium.launch({
-      executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
+    const browser = await launch({
       args: [
         "--no-sandbox",
         "--disable-dev-shm-usage",

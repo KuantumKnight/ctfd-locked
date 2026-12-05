@@ -1,7 +1,7 @@
 // Run on a fresh loopback CTFd instance with the merged authoring migrations.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const {
   api,
   origin,
@@ -424,9 +424,7 @@ async function verifyWidth(browser, password, width) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     const password = await setup(browser);
     for (const width of [1440, 768, 375])

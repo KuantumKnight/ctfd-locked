@@ -1,8 +1,49 @@
 // Loaded through the native CTFd plugin script registry.
 (() => {
+  const base = new URL(".", document.currentScript.src);
+  const navigation = document.querySelector("#base-navbars");
+  const navbar = navigation?.closest(".navbar-expand-md");
+  if (navbar) {
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = new URL("../css/native-navigation.css", base).href;
+    document.head.append(stylesheet);
+    navbar.classList.replace("navbar-expand-md", "navbar-expand-xxl");
+    navbar.classList.add("kn-native-navbar");
+
+    const brand = navbar.querySelector(".navbar-brand");
+    if (brand.textContent.trim()) brand.title = brand.textContent.trim();
+    for (const control of navbar.querySelectorAll(
+      ".theme-switch, .dropdown-toggle",
+    )) {
+      const label = control.textContent.trim();
+      if (label) control.setAttribute("aria-label", label);
+    }
+    for (const tooltip of navbar.querySelectorAll(
+      'a.nav-link [data-bs-toggle="tooltip"]',
+    )) {
+      const label =
+        tooltip.getAttribute("title") || tooltip.dataset.bsOriginalTitle;
+      if (label) tooltip.closest("a").setAttribute("aria-label", label);
+    }
+    const toggle = navbar.querySelector(".navbar-toggler");
+    navbar.addEventListener("keydown", (event) => {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.target.closest(".dropdown-menu.show") ||
+        navbar.querySelector(".dropdown-menu.show") ||
+        toggle.getAttribute("aria-expanded") !== "true" ||
+        !toggle.getClientRects().length
+      )
+        return;
+      event.preventDefault();
+      toggle.click();
+      toggle.focus();
+    });
+  }
   const main = document.querySelector('main[role="main"]');
   if (!main) return;
-  const base = new URL(".", document.currentScript.src);
   const scoreboard = main.querySelector("#scoreboard");
   const challenges = main.querySelector("#challenge-window");
   if (scoreboard || challenges) {

@@ -95,6 +95,8 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
+    !event.defaultPrevented &&
+    !document.querySelector("dialog[open]") &&
     current &&
     !["landing", "room"].includes(current)
   ) {

@@ -1,7 +1,8 @@
 // Start completion-preview.py and set KN1GHTS_ORIGIN to its loopback URL.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
+const { watchPublicSurface } = require("./public-surface.cjs");
 const {
   origin,
   api,
@@ -79,9 +80,7 @@ async function viewport(page, width) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     const password = await setup(browser);
     const staff = await browser.newPage();
@@ -146,8 +145,11 @@ async function main() {
       );
     }
 
+    const assertAgentSurface = watchPublicSurface(agent, origin);
     await gate(0, true);
-    await enroll(agent, "Training Bureau", "training-team-only", false);
+    await enroll(agent, "Training Bureau", "training-team-only", false, {
+      introduction: true,
+    });
     await enroll(teammate, "Training Bureau", "training-team-only", true);
     await enroll(incomplete, "Incomplete Bureau", "training-incomplete", false);
     assert.equal((await denyOutro(agent)).completed_count, 0);
@@ -186,6 +188,14 @@ async function main() {
     assert.equal(
       await agent.getByText("Progression dossier future-file").count(),
       0,
+    );
+    assert(
+      await assertAgentSurface({
+        "future dossier title": "Progression dossier future-file",
+        "future stage title": future.stages[0].name,
+        "unreleased flag": future.stages[0].flag,
+        "director sign-off": finale,
+      }),
     );
     await snapshot(agent, "completed-dossier-1440.png");
 
