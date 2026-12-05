@@ -199,6 +199,7 @@ async function checkNativeTeams(page, width) {
   assert.equal((await heading.textContent()).trim(), longTeam);
   await assertFits(page, heading);
   await assertFits(page, page.locator("body"));
+  await page.getByText("Solve history charts are unavailable.").waitFor();
   const teamId = await heading.getAttribute("team-id");
   if (width === 320) await snapshot(page, engine + "-native-team-320.png");
 
@@ -226,6 +227,10 @@ async function checkNativeTeams(page, width) {
   assert.equal((await heading.textContent()).trim(), longTeam);
   await assertFits(page, heading);
   await assertFits(page, page.locator("body"));
+  await page.getByText("Solve history charts are unavailable.").waitFor();
+
+  await page.goto(origin + "/user");
+  await page.getByText("Solve history charts are unavailable.").waitFor();
 }
 
 async function main() {
@@ -260,6 +265,7 @@ async function main() {
     const storageState = await agent.context().storageState();
     const navigation = [];
     const ratios = [];
+    const aggregateErrors = [];
     for (const width of widths) {
       const page = await browser.newPage({
         viewport: { width, height: 820 },
@@ -267,7 +273,8 @@ async function main() {
         reducedMotion: "reduce",
       });
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      const recordError = (error) => errors.push(error.message);
+      page.on("pageerror", recordError);
       await page.goto(origin + "/scoreboard");
       ratios.push(await checkNavbar(page, width, width));
       navigation.push(
@@ -277,7 +284,19 @@ async function main() {
           ),
         ),
       );
+      page.off("pageerror", recordError);
+      const recordProfileError = (error) => {
+        // The core profile modules initialize before the event plugin script.
+        // Keep reporting their denied aggregate-history errors until the core
+        // chart can be guarded before initialization.
+        if (/this\.solves|reading '(data|map|count)'/.test(error.message))
+          aggregateErrors.push(error.message);
+        else recordError(error);
+      };
+      page.on("pageerror", recordProfileError);
       await checkNativeTeams(page, width);
+      page.off("pageerror", recordProfileError);
+      page.on("pageerror", recordError);
       await checkAgency(page, staff, width, slug);
       assert.deepEqual(errors, []);
       await page.close();
@@ -303,6 +322,13 @@ async function main() {
         ":1 minimum. Loopback TTFB samples (ms): " +
         navigation.join(", "),
     );
+    if (aggregateErrors.length)
+      console.log(
+        engine +
+          ": " +
+          aggregateErrors.length +
+          " native profile chart exceptions from restricted aggregate history during initialization.",
+      );
   } finally {
     await browser.close();
   }

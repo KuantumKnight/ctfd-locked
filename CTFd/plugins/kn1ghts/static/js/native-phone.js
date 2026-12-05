@@ -44,12 +44,39 @@
   }
   const main = document.querySelector('main[role="main"]');
   if (!main) return;
-  if (navbar && location.pathname === (window.init?.urlRoot || "") + "/teams") {
+  const urlRoot = window.init?.urlRoot || "";
+  if (navbar && location.pathname === urlRoot + "/teams") {
     main.dataset.knNativeTeamDirectory = "";
     const search = main.querySelector('form[method="GET"]');
     const label = search?.querySelector('input[name="q"]')?.placeholder;
     const submit = search?.querySelector('button[type="submit"]');
     if (label && submit) submit.setAttribute("aria-label", label);
+  }
+  const isStaff =
+    navbar &&
+    [...navbar.querySelectorAll("a")].some(
+      (link) => link.pathname === urlRoot + "/admin",
+    );
+  if (navbar && !isStaff) {
+    const graphs = main.querySelector(
+      '[x-data="TeamGraphs"], [x-data="UserGraphs"]',
+    );
+    if (graphs) {
+      // The event deliberately blocks the native aggregate history endpoints.
+      const fallback = document.createElement("p");
+      fallback.className = "text-secondary my-3";
+      fallback.textContent = "Solve history charts are unavailable.";
+      const scoreboardLink = [...navbar.querySelectorAll("a")].find(
+        (link) => link.pathname === urlRoot + "/scoreboard",
+      );
+      if (scoreboardLink) {
+        const link = document.createElement("a");
+        link.href = scoreboardLink.href;
+        link.textContent = scoreboardLink.textContent.trim();
+        fallback.append(" ", link);
+      }
+      graphs.replaceWith(fallback);
+    }
   }
   const scoreboard = main.querySelector("#scoreboard");
   const challenges = main.querySelector("#challenge-window");
