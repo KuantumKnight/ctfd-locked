@@ -180,6 +180,7 @@ function mount(root) {
   async function run(operation) {
     if (busy) return;
     busy = true;
+    picker.disabled = true;
     root.setAttribute("aria-busy", "true");
     for (const button of root.querySelectorAll("button"))
       button.disabled = true;
@@ -207,6 +208,7 @@ function mount(root) {
       root.setAttribute("aria-busy", "false");
       for (const button of root.querySelectorAll("button"))
         button.disabled = false;
+      picker.disabled = false;
       busy = false;
     }
   }
