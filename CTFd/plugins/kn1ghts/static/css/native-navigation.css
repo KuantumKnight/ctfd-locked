@@ -10,6 +10,11 @@
   object-fit: contain;
 }
 
+main[role="main"] #team-id,
+[data-kn-native-team-directory] .table td:first-child {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1399.98px) {
   .kn-native-navbar #base-navbars.show {
     max-block-size: calc(100dvh - 4.5rem);

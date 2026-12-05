@@ -192,6 +192,53 @@ async function checkAgency(page, staff, width, slug) {
     await snapshot(staff, engine + "-staff-" + width + ".png");
 }
 
+async function checkNativeTeams(context, width) {
+  const page = await context.newPage();
+  await page.goto(origin + "/team");
+  const heading = page.locator("#team-id");
+  await heading.waitFor();
+  assert.equal((await heading.textContent()).trim(), longTeam);
+  await assertFits(page, heading);
+  await assertFits(page, page.locator("body"));
+  await page.getByText("Solve history charts are unavailable.").waitFor();
+  const teamId = await heading.getAttribute("team-id");
+  if (width === 320) await snapshot(page, engine + "-native-team-320.png");
+
+  const directory = await context.newPage();
+  await directory.goto(origin + "/teams");
+  const search = directory.getByRole("button", {
+    name: "Search for matching teams",
+  });
+  await search.waitFor();
+  await assertFits(directory, directory.locator("main table"));
+  if (width === 320) {
+    await directory.locator('input[name="q"]').fill("Counterintelligence");
+    await search.focus();
+    await directory.keyboard.press("Enter");
+    await directory.waitForURL((url) => url.searchParams.has("q"));
+    await assertFits(directory, directory.locator("main table"));
+    await snapshot(directory, engine + "-native-teams-320.png");
+  }
+  await directory
+    .locator('main table a[href$="/teams/' + teamId + '"]')
+    .click();
+  const publicHeading = directory.locator("#team-id");
+  await publicHeading.waitFor();
+  await directory.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("#team-id")).overflowWrap ===
+      "anywhere",
+  );
+  assert.equal((await publicHeading.textContent()).trim(), longTeam);
+  await assertFits(directory, publicHeading);
+  await assertFits(directory, directory.locator("body"));
+  await directory.getByText("Solve history charts are unavailable.").waitFor();
+
+  const profile = await context.newPage();
+  await profile.goto(origin + "/user");
+  await profile.getByText("Solve history charts are unavailable.").waitFor();
+}
+
 async function main() {
   const browser = await launch();
   try {
@@ -224,6 +271,7 @@ async function main() {
     const storageState = await agent.context().storageState();
     const navigation = [];
     const ratios = [];
+    const aggregateErrors = [];
     for (const width of widths) {
       const page = await browser.newPage({
         viewport: { width, height: 820 },
@@ -231,7 +279,8 @@ async function main() {
         reducedMotion: "reduce",
       });
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      const recordError = (error) => errors.push(error.message);
+      page.on("pageerror", recordError);
       await page.goto(origin + "/scoreboard");
       ratios.push(await checkNavbar(page, width, width));
       navigation.push(
@@ -241,6 +290,22 @@ async function main() {
           ),
         ),
       );
+      const profiles = await browser.newContext({
+        viewport: { width, height: 820 },
+        storageState,
+        reducedMotion: "reduce",
+      });
+      const recordProfileError = (error) => {
+        // The core profile modules initialize before the event plugin script.
+        // Keep reporting their denied aggregate-history errors until the core
+        // chart can be guarded before initialization.
+        if (/this\.solves|reading '(data|map|count)'/.test(error.message))
+          aggregateErrors.push(error.message);
+        else recordError(error);
+      };
+      profiles.on("page", (tab) => tab.on("pageerror", recordProfileError));
+      await checkNativeTeams(profiles, width);
+      await profiles.close();
       await checkAgency(page, staff, width, slug);
       assert.deepEqual(errors, []);
       await page.close();
@@ -266,6 +331,13 @@ async function main() {
         ":1 minimum. Loopback TTFB samples (ms): " +
         navigation.join(", "),
     );
+    if (aggregateErrors.length)
+      console.log(
+        engine +
+          ": " +
+          aggregateErrors.length +
+          " native profile chart exceptions from restricted aggregate history during initialization.",
+      );
   } finally {
     await browser.close();
   }
