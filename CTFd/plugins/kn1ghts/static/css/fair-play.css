@@ -1,0 +1,83 @@
+.kn-public-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.kn-public-panel > a {
+  justify-self: start;
+}
+
+.kn-standings {
+  color: #e7e1d3;
+  background: #1b2229;
+  border: 1px solid #59616a;
+  border-top: 2px solid #c7a66b;
+  border-radius: 4px;
+  padding: clamp(12px, 3vw, 24px);
+  margin-block: 12px;
+  font-family: system-ui, sans-serif;
+}
+
+.kn-list-actions,
+.kn-snapshot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 0 12px;
+}
+
+.kn-list-actions .action {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #c7a66b;
+  border-radius: 4px;
+  color: #e7e1d3;
+  background: #141a20;
+}
+
+.kn-list-actions .action:focus-visible {
+  outline: 2px solid #c7a66b;
+  outline-offset: 3px;
+}
+
+.kn-state {
+  padding: 4px 8px;
+  background: #c7a66b;
+  color: #101419;
+  border-radius: 2px;
+}
+
+.kn-standings table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.kn-standings caption {
+  caption-side: top;
+  color: #e7e1d3;
+  font-weight: 700;
+  text-align: start;
+}
+
+.kn-standings th,
+.kn-standings td {
+  padding: 8px;
+  border-bottom: 1px solid #59616a;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.kn-standings th:last-child,
+.kn-standings td:last-child {
+  text-align: end;
+}
+
+.kn-standings td {
+  font-variant-numeric: tabular-nums;
+}
+
+.kn-native-fallback summary {
+  min-height: 44px;
+}
