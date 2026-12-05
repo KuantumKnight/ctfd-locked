@@ -284,19 +284,21 @@ async function main() {
           ),
         ),
       );
-      page.off("pageerror", recordError);
-      const recordProfileError = (error) => {
+      const profiles = await browser.newPage({
+        viewport: { width, height: 820 },
+        storageState,
+        reducedMotion: "reduce",
+      });
+      profiles.on("pageerror", (error) => {
         // The core profile modules initialize before the event plugin script.
         // Keep reporting their denied aggregate-history errors until the core
         // chart can be guarded before initialization.
         if (/this\.solves|reading '(data|map|count)'/.test(error.message))
           aggregateErrors.push(error.message);
         else recordError(error);
-      };
-      page.on("pageerror", recordProfileError);
-      await checkNativeTeams(page, width);
-      page.off("pageerror", recordProfileError);
-      page.on("pageerror", recordError);
+      });
+      await checkNativeTeams(profiles, width);
+      await profiles.close();
       await checkAgency(page, staff, width, slug);
       assert.deepEqual(errors, []);
       await page.close();
