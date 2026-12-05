@@ -44,6 +44,8 @@ The CLI prompts for a personal CTFd API token, keeps it in memory, and obtains a
 
 ## Production: two hosts
 
+Start from the [platform environment template](../.env.platform.example) and [runner environment template](../.env.runner.example): copy them to `.env.platform` and `.env.runner`, fill every blank value, and restrict each file to its host operator (`chmod 600`). Generate separate high-entropy database, session, digest and service secrets; `LOCKED_ENCRYPTION_KEY` must be a valid Fernet key. Set the same service token on both hosts. Keep keys and TLS files in the approved secret store. The sample hostnames use reserved example domains and must be replaced before deployment.
+
 1. Run `deploy/compose.platform.yml` on the platform host with `.env.platform`. Run `deploy/compose.runner.yml` on a dedicated Linux host with `.env.runner`. Invoke Compose with `--env-file` pointing to the corresponding file.
 2. Install host Nginx using the supplied `deploy/nginx.*.conf.example` configurations. Replace example hostnames/private addresses and certificate paths. Keep platform and challenge domains on separate registrable domains; use wildcard DNS/TLS for the challenge domain.
 3. Management Nginx listeners bind only to private addresses and require client certificates. Firewall them to the two hosts. Public ingress denies management routes; application/runner ports bind only to loopback.
@@ -126,6 +128,8 @@ Admin → **Locked monitoring** contains incidents, supporting timelines, active
 - Direct matches establish transfer/exposure, not who deliberately shared. Each incident includes alternative explanations and linked evidence.
 
 The independent `locked-watchdog` process alerts on missing/stale worker or runner heartbeats and can deliver notifications while the provisioning worker is down. Also monitor the public HTTP endpoint, database, Docker host, and watchdog process externally: a total platform/database outage cannot report through the unavailable platform itself.
+
+Set external alert thresholds and owners for sustained write failures or latency, oldest queue age, runner capacity and restart failures, database connections and storage, private upload/artifact storage, and scoring divergence. Exercise acknowledgement and escalation in staging. The 100-team CI run is a single-host baseline; set production worker, database, storage and runner capacity only after measuring the organizer's expected peak workload plus agreed headroom.
 
 Configure approved webhook hostnames through `LOCKED_WEBHOOK_HOSTS`, then set the HTTPS webhook URL in the admin dashboard. URLs are encrypted at rest. Delivery resolves only approved public destinations, pins the checked address while validating TLS/SNI, rejects redirects, retries failures, and supplies an idempotency key. Receivers should deduplicate that key; a remote success followed by a local crash can cause a retried delivery. Disabled notifications are marked skipped. No webhook is contacted until configured.
 
