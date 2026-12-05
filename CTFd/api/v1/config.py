@@ -43,7 +43,7 @@ def protect_event_settings(*keys):
     if "end" in keys:
         from CTFd.plugins.kn1ghts.config import event_window
 
-        if event_window(lock=True)[0] == "ended":
+        if event_window(exclusive=True)[0] == "ended":
             abort(409, "The KN1GHTS event cutoff has passed.")
     if "freeze" in keys:
         from CTFd.plugins.kn1ghts.standings import current_snapshot

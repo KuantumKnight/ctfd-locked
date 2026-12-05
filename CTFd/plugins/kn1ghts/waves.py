@@ -197,12 +197,11 @@ def revoke_stages(wave, ids):
 
 
 def apply_command(wave_id, actor_id, action, key, version, reason, due=None):
-    if action in ("schedule", "publish"):
-        phase, end, _ = event_window(lock=True)
-        if phase == "ended" or (
-            due is not None and end is not None and due >= end.replace(tzinfo=None)
-        ):
-            raise MissionConflict()
+    phase, end, _ = event_window(lock=True)
+    if phase == "ended" or (
+        due is not None and end is not None and due >= end.replace(tzinfo=None)
+    ):
+        raise MissionConflict()
     lock_row(db.session, Wave.__table__, wave_id)
     wave = (
         Wave.query.filter_by(id=wave_id).populate_existing().with_for_update().first()
@@ -227,7 +226,7 @@ def apply_command(wave_id, actor_id, action, key, version, reason, due=None):
     if wave.version != version:
         raise MissionConflict()
     now = now_utc()
-    if action in ("schedule", "publish") and event_window()[0] == "ended":
+    if event_window()[0] == "ended":
         raise MissionConflict()
     if action == "schedule" and wave.status == "draft" and due > now:
         wave.status, wave.due_at, wave.scheduled_by = "scheduled", due, actor_id

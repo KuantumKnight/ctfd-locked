@@ -191,7 +191,16 @@ def test_concurrent_last_stage_and_recoverable_close(progression, monkeypatch):
     standings = result(player.get(API + "/standings"))
     assert standings["state"] == "final" and standings["items"][0]["score"] == 50
     assert result(player.get("/api/v1/scoreboard"))[0]["score"] == 50
-    assert result(player.get(API + "/completion"))["outro_state"] == "skipped"
+    released = next(
+        wave
+        for wave in result(staff.get(API + "/staff/waves"))["items"]
+        if wave["status"] == "published"
+    )
+    released["wave_id"] = released["id"]
+    assert command(staff, released, "withdraw", "late-withdraw").status_code == 409
+    completion = result(player.get(API + "/completion"))
+    assert completion["outro_state"] == "skipped"
+    assert completion["eligible"]
 
 
 @pytest.mark.parametrize("flush_before_cutoff", [True, False])
