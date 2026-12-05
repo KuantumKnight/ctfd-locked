@@ -179,6 +179,13 @@ function dossierContent(data, openStage) {
   return content;
 }
 
+function dossierState(data) {
+  return data.stages.length &&
+    data.stages.every(({ state }) => ["solved", "completed"].includes(state))
+    ? "Completed"
+    : "Released";
+}
+
 export function mountDossier(root) {
   const select = (name) => root.querySelector("[data-" + name + "]");
   const status = select("case-status");
@@ -194,6 +201,11 @@ export function mountDossier(root) {
   let active;
   let activeSlug = null;
   let activeRef;
+
+  function markCase(label) {
+    caseState.textContent = label;
+    paper.dataset.caseState = label.toLowerCase();
+  }
 
   function openStage(stage) {
     const ref = stageReference(stage);
@@ -219,6 +231,8 @@ export function mountDossier(root) {
         throw new Error("Case unavailable");
       }
       content.replaceChildren(dossierContent(projected, openStage));
+      markCase(dossierState(projected));
+      document.dispatchEvent(new Event("kn1ghts:progress"));
       return projected;
     },
     restoreStage(ref) {
@@ -294,6 +308,7 @@ export function mountDossier(root) {
         return;
       }
       let detail;
+      let label = mission.label;
       let requestedStage;
       if (mission.label === "Released") {
         const projected = await caseRequest(
@@ -306,6 +321,7 @@ export function mountDossier(root) {
           return;
         }
         detail = dossierContent(projected, openStage);
+        label = dossierState(projected);
         if (ref)
           requestedStage = projected.stages.find(
             (stage) =>
@@ -327,8 +343,7 @@ export function mountDossier(root) {
         );
       }
       title.textContent = mission.title;
-      caseState.textContent = mission.label;
-      paper.dataset.caseState = mission.label.toLowerCase();
+      markCase(label);
       content.replaceChildren(detail);
       paper.hidden = false;
       if (ref && !requestedStage)

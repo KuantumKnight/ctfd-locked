@@ -1,9 +1,17 @@
 <div class="room-main" data-room-shell hidden>
+  <div class="room-event" data-room-event hidden>
+    <p data-room-event-label role="status"></p>
+    <p data-event-restrictions hidden>Submissions and private challenge resources are closed. You can still review your completed dossiers.</p>
+    <button class="action" type="button" hidden>Refresh event status</button>
+  </div>
   {% if not authed() %}
   <p class="eyebrow room-preview">ROOM PREVIEW · NO LIVE CASES</p>
   {% endif %}
 <section data-room-view="room" hidden>
   <h1 tabindex="-1">Detective room</h1>
+  {% if authed() and kn1ghts_onboarding|default(false) %}
+  <p><a class="action" data-open-outro href="#outro" hidden>View final report</a></p>
+  {% endif %}
   <div class="scene" data-scene>
     <img class="scene-art" data-scene-art src="{{ url_for('kn1ghts.static', filename='assets/agency-room.svg') }}" width="1440" height="900" alt="" loading="lazy" decoding="async" />
     <div class="destinations" aria-label="Room destinations">
@@ -33,6 +41,9 @@
 {% endif %}
 {% include "kn1ghts/leaderboard.html" %}
 {% include "kn1ghts/board.html" %}
+{% if authed() and kn1ghts_onboarding|default(false) %}
+{% include "kn1ghts/outro.html" %}
+{% endif %}
 <section class="room-panel" data-room-view="mode" hidden>
   <h1 tabindex="-1">Display mode</h1>
   <p>Open the standard CTFd challenge list.</p>

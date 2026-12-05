@@ -14,6 +14,7 @@ export function bootstrapData(payload) {
   if (
     !Number.isFinite(Date.parse(event.start_at)) ||
     !Number.isFinite(Date.parse(event.server_now)) ||
+    (event.end_at != null && !Number.isFinite(Date.parse(event.end_at))) ||
     !["upcoming", "open", "ended"].includes(event.state)
   ) {
     throw new BootstrapError();
@@ -25,6 +26,7 @@ export function bootstrapData(payload) {
       end_at: event.end_at,
       server_now: event.server_now,
       state: event.state,
+      close_status: event.close_status,
     },
     viewer:
       viewer?.authenticated === true
@@ -43,8 +45,8 @@ export function bootstrapData(payload) {
 }
 
 export const realAdapter = {
-  async bootstrap({ signal } = {}) {
-    const response = await fetch(endpoint, {
+  async bootstrap({ signal, urlRoot = "" } = {}) {
+    const response = await fetch(urlRoot + endpoint, {
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",

@@ -5,6 +5,7 @@ const states = {
   live: "Live standings",
   frozen: "Frozen standings",
   released: "Standings released",
+  closing: "Provisional standings",
   final: "Final standings",
 };
 const transitions = {
@@ -19,9 +20,11 @@ const ist = new Intl.DateTimeFormat("en-IN", {
 
 export function mountStandings(
   root,
-  { staff = false, urlRoot = "", onData, onError } = {},
+  { staff = false, native = false, urlRoot = "", onData, onError } = {},
 ) {
-  root.classList.add("kn-standings");
+  if (native) root.classList.add("card", "card-body", "my-3");
+  else root.classList.add("kn-standings");
+  let closingTimer;
   const list = publicList(root, staff ? "staff/standings" : "standings", {
     urlRoot,
     empty: "No teams are ranked yet.",
@@ -29,13 +32,25 @@ export function mountStandings(
       first.state === page.state &&
       first.version === page.version &&
       first.frozen === page.frozen,
-    onError,
+    onError(error) {
+      clearTimeout(closingTimer);
+      onError?.(error);
+    },
     render(container, rows, snapshot) {
       const metadata = node("div");
-      metadata.className = "kn-snapshot";
+      metadata.className = native
+        ? "d-flex flex-wrap align-items-center gap-2 mb-2"
+        : "kn-snapshot";
       const badge = node("strong", states[snapshot.state] || "Standings");
-      badge.className = "kn-state";
+      badge.className = native ? "badge text-bg-secondary" : "kn-state";
       metadata.append(badge);
+      if (!staff) {
+        clearTimeout(closingTimer);
+        if (snapshot.state === "closing") {
+          metadata.append(node("span", "Final scores are being verified."));
+          closingTimer = setTimeout(() => list.load(), 3000);
+        }
+      }
       if (staff) metadata.append(node("span", "Staff live scores"));
       if (snapshot.frozen && snapshot.state === "final")
         metadata.append(node("span", "Final snapshot is fixed"));
@@ -51,6 +66,8 @@ export function mountStandings(
         metadata.append(node("span", "Snapshot "), time);
       }
       const table = node("table");
+      if (native)
+        table.className = "table table-striped align-middle text-break";
       const caption = node(
         "caption",
         staff ? "Live staff rankings" : "Public team rankings",
@@ -76,6 +93,19 @@ export function mountStandings(
       onData?.(snapshot);
     },
   });
+  if (native) {
+    const controls = root.querySelector(".kn-list-actions");
+    controls.classList.add("d-flex", "flex-wrap", "gap-2", "mb-2");
+    for (const button of controls.querySelectorAll("button"))
+      button.className = "btn btn-outline-secondary py-2 lh-lg";
+  }
+  if (!staff) {
+    window.addEventListener("online", () => void list.load());
+    document.addEventListener("kn1ghts:event-state", (event) => {
+      if (event.detail?.state === "ended" && root.getClientRects().length)
+        void list.load();
+    });
+  }
   return list;
 }
 
@@ -83,19 +113,17 @@ export function mountNativeStandings(scoreboard) {
   const root = node("section");
   root.dataset.nativeStandings = "";
   root.setAttribute("aria-label", "Public standings");
-  const styles = node("link");
-  styles.rel = "stylesheet";
-  styles.href = new URL("../css/fair-play.css", import.meta.url).href;
-  document.head.append(styles);
   scoreboard.before(root);
   const existing = node("details");
-  existing.append(node("summary", "CTFd scoreboard views and team profiles"));
+  const summary = node("summary", "CTFd scoreboard views and team profiles");
+  summary.className = "py-3";
+  existing.append(summary);
   let mounted = false;
   const list = mountStandings(root, {
+    native: true,
     urlRoot: window.init?.urlRoot || "",
     onData() {
       if (mounted) return;
-      existing.className = "kn-native-fallback";
       scoreboard.before(existing);
       existing.append(scoreboard);
       mounted = true;
