@@ -162,7 +162,7 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
             ), f"Registration returned HTTP {response.status_code}"
             assert api(client, args.base, "/users/me")["name"] == f"rehearsal-{index}"
 
-    def download_and_submit(index):
+    def download(index):
         client = clients[index]
         start = time.monotonic()
         response = client.get(args.base + downloads[index], timeout=20)
@@ -171,7 +171,12 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
             assert (
                 solve_records(json.loads(archive.read("events.json"))) == flags[index]
             )
-        downloaded = time.monotonic()
+        return time.monotonic() - start
+
+    def download_and_submit(index):
+        downloaded = download(index)
+        client = clients[index]
+        started = time.monotonic()
         assert (
             api(
                 client,
@@ -183,8 +188,8 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
             == "correct"
         )
         return {
-            "download": downloaded - start,
-            "submission": time.monotonic() - downloaded,
+            "download": downloaded,
+            "submission": time.monotonic() - started,
         }
 
     def provision(index):
@@ -218,13 +223,13 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
     # Reserve distinct sessions for instance requests while other clients score.
     # Eight registrations fit inside the native single-IP registration window.
     started = time.monotonic()
-    provision_count = min(4, len(clients) - 2)
-    with ThreadPoolExecutor(max_workers=16) as pool:
+    provision_count = min(args.provision_clients, len(clients) - 2)
+    with ThreadPoolExecutor(max_workers=args.clients) as pool:
         futures = {
             pool.submit(timed, operation, run, index): operation
             for operation, run, indexes in (
                 ("provision", provision, range(provision_count)),
-                ("registration", register, range(8)),
+                ("registration", register, range(args.registration_burst)),
                 (
                     "download_and_submit",
                     download_and_submit,
@@ -253,7 +258,7 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
         for name, values in samples.items()
     }
     report = {
-        "concurrency_limit": 16,
+        "concurrency_limit": args.clients,
         "elapsed_seconds": round(elapsed, 3),
         "workflow_error_rate": round(len(errors) / len(futures), 4),
         "errors": errors,
@@ -262,6 +267,34 @@ def mixed_load(args, clients, flags, downloads, challenge, web):
     Path("locked-mixed-load.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))
     assert not errors, "Mixed synthetic workload failed; see locked-mixed-load.json"
+    if args.duration:
+        deadline = time.monotonic() + args.duration
+
+        def sustain(index):
+            timings = []
+            while time.monotonic() < deadline:
+                timings.append(download(index))
+            return timings
+
+        started = time.monotonic()
+        with ThreadPoolExecutor(max_workers=args.clients) as pool:
+            durations = sorted(
+                duration
+                for timings in pool.map(sustain, range(min(args.clients, len(clients))))
+                for duration in timings
+            )
+        elapsed = time.monotonic() - started
+        sustained = {
+            "completed": len(durations),
+            "elapsed_seconds": round(elapsed, 3),
+            "completed_per_second": round(len(durations) / elapsed, 3),
+            "p95_ms": round(durations[math.ceil(0.95 * len(durations)) - 1] * 1000)
+            if durations
+            else None,
+        }
+        report["sustained_downloads"] = sustained
+        Path("locked-mixed-load.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(sustained))
     return provision_count
 
 
@@ -270,10 +303,28 @@ def main():
     parser.add_argument("--base", default="https://localhost:8444")
     parser.add_argument("--ca", default="deploy/secrets/dev.crt")
     parser.add_argument("--teams", type=int, default=100)
+    parser.add_argument("--clients", type=int, default=16)
+    parser.add_argument("--registration-burst", type=int, default=8)
+    parser.add_argument("--provision-clients", type=int, default=4)
+    parser.add_argument(
+        "--duration",
+        type=float,
+        default=0,
+        help="Sustained download seconds after the mixed burst",
+    )
     args = parser.parse_args()
-    if not 4 <= args.teams <= 100 or args.base != "https://localhost:8444":
+    if not (
+        1 <= args.clients <= 128
+        and 0 <= args.registration_burst <= 10
+        and 0 <= args.provision_clients < args.clients
+        and 0 <= args.duration <= 900
+    ):
         parser.error(
-            "This test only supports the local disposable development stack and 4–100 teams"
+            "Use 1–128 clients, 0–10 registrations, fewer provisioning clients than total clients, and 0–900 seconds"
+        )
+    if not 4 <= args.teams <= 1000 or args.base != "https://localhost:8444":
+        parser.error(
+            "This test only supports the local disposable development stack and 4–1000 teams"
         )
     started = time.monotonic()
     admin = requests.Session()
