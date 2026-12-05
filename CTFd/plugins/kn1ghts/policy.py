@@ -13,7 +13,7 @@ from CTFd.models import (
     db,
 )
 from CTFd.plugins.kn1ghts.api import failure
-from CTFd.plugins.kn1ghts.config import START_AT
+from CTFd.plugins.kn1ghts.config import START_AT, attempt_denial, event_window
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
     Mission,
@@ -103,6 +103,10 @@ def protect_participant_routes():
     result = participant_denial(user)
     if result is None:
         if user.type != "admin":
+            if endpoint == "api.challenges_challenge_attempt":
+                window = attempt_denial(lock=True, start=START_AT)
+                if window:
+                    return failure(*window)
             protect_stage_request(endpoint)
         return None
     if endpoint != "challenges.listing":
@@ -157,12 +161,16 @@ def protect_response(response):
     return response
 
 
-def mission_content_open():
-    now = datetime.now(timezone.utc)
-    end = current_app.config["KN1GHTS_EVENT_END"]
+def mission_content_open(*, lock=False):
+    phase, _, _ = event_window(start=START_AT, lock=lock)
     return (
-        (now >= START_AT or current_app.config.get("KN1GHTS_LOCAL_PREVIEW") is True)
-        and (end is None or now < end)
+        (
+            phase == "open"
+            or (
+                phase == "upcoming"
+                and current_app.config.get("KN1GHTS_LOCAL_PREVIEW") is True
+            )
+        )
         and ctftime()
         and not ctf_paused()
     )
@@ -234,7 +242,7 @@ def prerequisites_met(requirements, user):
 def require_stage(challenge_id, *, lock=False, user=None, team_id=None):
     if not current_app.config.get("KN1GHTS_EVENT_ENABLED"):
         return
-    if not mission_content_open() or type(challenge_id) is not int:
+    if not mission_content_open(lock=lock) or type(challenge_id) is not int:
         abort(404)
     if user is not None:
         team_id = user.team_id

@@ -9,6 +9,7 @@ from pathlib import Path
 import certifi
 import requests
 import urllib3
+from flask import current_app
 
 from CTFd.models import db
 from CTFd.utils import get_config
@@ -418,9 +419,11 @@ def process_one(kinds=None):
 
 
 def maintenance():
+    from CTFd.plugins.kn1ghts.jobs import process_close
     from CTFd.plugins.kn1ghts.standings import current_snapshot, enabled
     from CTFd.plugins.kn1ghts.waves import process_due
 
+    process_close()
     process_due()
     if enabled():
         current_snapshot()
@@ -485,6 +488,12 @@ def maintenance():
         )
         db.session.commit()
     end = get_config("end")
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.config import event_window
+
+        _, cutoff, _ = event_window()
+        if cutoff is not None:
+            end = cutoff.timestamp()
     if end and now > datetime.utcfromtimestamp(int(end)) + timedelta(
         days=service.setting("retention_days", 30)
     ):

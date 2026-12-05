@@ -1,8 +1,33 @@
-from sqlalchemy import exists
-from sqlalchemy.orm import aliased
+from flask import g, has_request_context
+from sqlalchemy import event, exists
+from sqlalchemy.orm import Session, aliased
 
-from CTFd.models import Solves, db
+from CTFd.models import Solves, Submissions, db
 from CTFd.plugins.kn1ghts.models import Stage
+
+
+class AttemptOutsideWindow(Exception):
+    def __init__(self, denial):
+        self.denial = denial
+
+
+@event.listens_for(Session, "before_flush")
+def stamp_event_submissions(session, context, instances):
+    if not has_request_context() or not getattr(g, "kn1ghts_atomic_attempt", False):
+        return
+    submissions = [row for row in session.new if isinstance(row, Submissions)]
+    if not submissions:
+        return
+    from CTFd.plugins.kn1ghts.config import event_window, now_utc
+
+    now = now_utc()
+    phase, _, _ = event_window(now)
+    if phase == "ended":
+        raise AttemptOutsideWindow((403, "event_closed", "The competition has ended."))
+    accepted_at = now.replace(tzinfo=None, microsecond=(now.microsecond // 1000) * 1000)
+    for row in submissions:
+        row.date = accepted_at
+    g.kn1ghts_submission_written = True
 
 
 def accepted(challenge_id, team_id):
@@ -62,8 +87,6 @@ def valid_command_key(value):
 
 
 def prepare_attempt(team_id, actor_id, challenge_id, key):
-    from flask import g
-
     from CTFd.models import Challenges
     from CTFd.plugins.kn1ghts.models import AttemptCommand
 
@@ -108,13 +131,18 @@ def prepare_attempt(team_id, actor_id, challenge_id, key):
 
 
 def finish_attempt(result):
-    from flask import g
-
     from CTFd.cache import clear_challenges, clear_standings
+    from CTFd.plugins.kn1ghts.config import event_window
     from CTFd.plugins.kn1ghts.models import AttemptCommand
 
     if not getattr(g, "kn1ghts_atomic_attempt", False):
         return result
+    if (
+        not getattr(g, "kn1ghts_submission_written", False)
+        and not getattr(g, "kn1ghts_attempt_replay", False)
+        and event_window()[0] == "ended"
+    ):
+        raise AttemptOutsideWindow((403, "event_closed", "The competition has ended."))
     payload = result[0] if isinstance(result, tuple) else result
     data = payload.get("data") if isinstance(payload, dict) else None
     if (

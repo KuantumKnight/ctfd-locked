@@ -665,10 +665,18 @@ class ChallengeAttempt(Resource):
     @during_ctf_time_only
     @require_verified_emails
     def post(self, stage_ref=None):
-        from CTFd.plugins.kn1ghts.progression import finish_attempt
+        from CTFd.plugins.kn1ghts.progression import (
+            AttemptOutsideWindow,
+            finish_attempt,
+        )
 
         try:
             return finish_attempt(self._attempt(stage_ref))
+        except AttemptOutsideWindow as error:
+            from CTFd.plugins.kn1ghts.api import failure
+
+            db.session.rollback()
+            return failure(*error.denial)
         except OperationalError as error:
             if not current_app.config.get("KN1GHTS_EVENT_ENABLED") or error.orig.args[
                 0

@@ -1,8 +1,11 @@
 from datetime import datetime, timezone
 
+from flask import current_app
+
 from CTFd.models import Challenges, Solves, Users, db
 from CTFd.plugins.kn1ghts.author_manifest import plain
 from CTFd.plugins.kn1ghts.authors import valid_id
+from CTFd.plugins.kn1ghts.config import event_window
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
     CompletionPolicy,
@@ -67,8 +70,10 @@ def configure_completion(actor_id, data):
         ):
             raise ValueError()
         scene = {"body": plain(scene["body"], 4000, "scene.body"), "exit": "standings"}
+    if event_window(lock=True)[0] == "ended":
+        return None
     policy = get_policy(write=True)
-    if policy.version != version:
+    if policy.version != version or event_window()[0] == "ended":
         return None
     previous = configuration_data(policy)
     policy.version += 1
@@ -137,7 +142,12 @@ def completion_rows(policy):
 
 
 def project(policy, team_id, state, *, lock=False):
+    from CTFd.plugins.kn1ghts.policy import START_AT
+
+    phase, cutoff, _ = event_window(start=START_AT)
     rows = completion_rows(policy)
+    if phase == "upcoming" and not current_app.config.get("KN1GHTS_LOCAL_PREVIEW"):
+        rows = rows.filter(db.false())
     if lock:
         rows = rows.with_for_update(read=True)
     required = {row["mission_id"]: row["revision"] for row in policy.requirement_set}
@@ -149,6 +159,8 @@ def project(policy, team_id, state, *, lock=False):
     solves = Solves.query.with_entities(Solves.challenge_id).filter(
         Solves.team_id == team_id, Solves.challenge_id.in_(challenge_ids)
     )
+    if cutoff is not None:
+        solves = solves.filter(Solves.date < cutoff.replace(tzinfo=None))
     if lock:
         solves = solves.with_for_update(read=True)
     solved = {challenge_id for (challenge_id,) in solves}

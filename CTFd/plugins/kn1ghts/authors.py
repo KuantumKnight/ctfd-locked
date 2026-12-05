@@ -243,11 +243,17 @@ def approve(draft, actor_id, wave_id, wave_version, reason):
 
 
 def edit_publication(draft, actor_id, action, revision_id, wave_version, reason):
+    from CTFd.plugins.kn1ghts.config import event_window
+
+    if action != "withdraw" and event_window(lock=True)[0] == "ended":
+        raise MissionConflict()
     if not draft.mission_id:
         raise MissionConflict()
     mission = db.session.get(Mission, draft.mission_id)
     wave = locked_wave(mission.wave_id, wave_version)
-    if wave.status != "published":
+    if wave.status != "published" or (
+        action != "withdraw" and event_window()[0] == "ended"
+    ):
         raise MissionConflict()
     mission = (
         Mission.query.filter_by(id=mission.id)

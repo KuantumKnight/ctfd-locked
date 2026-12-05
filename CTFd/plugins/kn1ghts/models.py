@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy.dialects.mysql import MEDIUMBLOB
+from sqlalchemy.dialects.mysql import DATETIME, MEDIUMBLOB
 
 from CTFd.models import db
 
@@ -282,3 +282,11 @@ class CompletionPolicy(db.Model):
     requirement_set = db.Column(db.JSON, nullable=False)
     final_release = db.Column(db.Boolean, nullable=False)
     scene = db.Column(db.JSON)
+
+
+class EventClosure(db.Model):
+    __tablename__ = "kn_event_closure"
+
+    id = db.Column(db.Integer, primary_key=True)
+    cutoff = db.Column(db.DateTime().with_variant(DATETIME(fsp=6), "mysql"))
+    closed_at = db.Column(db.DateTime().with_variant(DATETIME(fsp=6), "mysql"))
