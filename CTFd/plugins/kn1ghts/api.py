@@ -715,9 +715,10 @@ def wanted():
             "team": item["team"],
             "status": item["status"],
             "appeal_status": item["appeal_status"],
+            "disqualified": item["disqualified"],
             "summary": item["summary"],
         }
-        for item in published_records()
+        for item in published_records(include_disqualification=True)
     ]
     return standings_page(items)
 

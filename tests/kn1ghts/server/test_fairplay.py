@@ -182,12 +182,19 @@ def test_freeze_pagination_dynamic_values_and_native_parity(standings_app, monke
 
 
 @pytest.mark.parametrize(
-    "sanction", [{"kind": "points", "points": 25}, {"kind": "disqualify"}]
+    "sanction, restricted",
+    [
+        ({"kind": "points", "points": 25}, True),
+        ({"kind": "disqualify"}, True),
+        ({"kind": "none"}, True),
+        ({"kind": "none"}, False),
+    ],
 )
 def test_review_restriction_appeal_and_score_reconciliation(
-    standings_app, tmp_path, monkeypatch, sanction
+    standings_app, tmp_path, monkeypatch, sanction, restricted
 ):
     app, (alpha, bravo, _) = standings_app
+    disqualified = sanction["kind"] == "disqualify"
     owner = user(app, "admin")
     reviewer = user(app, "reviewer", admin=True)
     affected = user(app, "affected", alpha)
@@ -223,11 +230,12 @@ def test_review_restriction_appeal_and_score_reconciliation(
                 incident,
                 Awards(team_id=alpha, name="Synthetic points", value=100, date=settled),
                 Awards(team_id=bravo, name="Synthetic points", value=90, date=settled),
-                Restriction(
-                    team_id=alpha, until=datetime.utcnow() + timedelta(hours=1)
-                ),
             ]
         )
+        if restricted:
+            db.session.add(
+                Restriction(team_id=alpha, until=datetime.utcnow() + timedelta(hours=1))
+            )
         db.session.commit()
         incident_id = incident.id
         stage_ids = [
@@ -265,14 +273,23 @@ def test_review_restriction_appeal_and_score_reconciliation(
     assert response(app.test_client().get(API + "/wanted"))["items"] == []
     response(patch(reviewer, decision_url, action="publish"))
     poster = response(app.test_client().get(API + "/wanted"))["items"][0]
-    assert poster["status"] == "upheld"
-    assert set(poster) == {"id", "team", "status", "appeal_status", "summary"}
+    assert poster["status"] == ("published" if sanction["kind"] == "none" else "upheld")
+    assert poster["disqualified"] is disqualified
+    assert set(poster) == {
+        "id",
+        "team",
+        "status",
+        "appeal_status",
+        "summary",
+        "disqualified",
+    }
+    assert "disqualified" not in response(app.test_client().get(LOCKED + "/records"))[0]
     assert "PRIVATE EVIDENCE" not in str(
         poster
     ) and "Synthetic unreleased case name" not in str(poster)
     scores = response(outside.get(API + "/standings"))["items"]
-    assert scores[0]["name"] == "Bravo"
-    assert len(scores) == (2 if sanction["kind"] == "points" else 1)
+    assert scores[0]["name"] == ("Alpha" if sanction["kind"] == "none" else "Bravo")
+    assert len(scores) == (1 if disqualified else 2)
     if sanction["kind"] == "points":
         assert scores[1]["score"] == 75
         with app.app_context():
@@ -287,15 +304,17 @@ def test_review_restriction_appeal_and_score_reconciliation(
             ).status_code
             == 409
         )
-    assert response(affected.get(LOCKED + "/restriction"))["restricted"]
+    assert response(affected.get(LOCKED + "/restriction"))["restricted"] is restricted
     attempt_path = f"/stages/{stage_ids[0]}/attempt"
-    attempt = mutate(
-        affected,
-        attempt_path,
-        {"submission": "synthetic-attempt", "command_key": "while-sanctioned"},
-    )
-    assert attempt.status_code == (403 if sanction["kind"] == "disqualify" else 423)
-    assert patch(reviewer, decision_url, action="unpublish").status_code == 409
+    if restricted:
+        attempt = mutate(
+            affected,
+            attempt_path,
+            {"submission": "synthetic-attempt", "command_key": "while-sanctioned"},
+        )
+        assert attempt.status_code == (403 if disqualified else 423)
+    if sanction["kind"] != "none":
+        assert patch(reviewer, decision_url, action="unpublish").status_code == 409
     appeal = LOCKED + f"/records/{case}/appeal"
     assert post(outside, appeal, statement="Synthetic outsider").status_code == 404
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("mysql"):
@@ -316,41 +335,44 @@ def test_review_restriction_appeal_and_score_reconciliation(
     else:
         response(post(affected, appeal, statement="Synthetic appeal details."), 201)
     assert post(affected, appeal, statement="Synthetic duplicate").status_code == 409
+    pending = response(outside.get(API + "/wanted"))["items"][0]
+    assert pending["appeal_status"] == "under_appeal"
+    assert pending["disqualified"] is disqualified
+    resolution = "Synthetic false positive."
     assert (
-        patch(
-            owner, decision_url, action="overturn", resolution="Unapproved"
-        ).status_code
+        patch(owner, decision_url, action="overturn", resolution=resolution).status_code
         == 409
     )
-    response(
-        patch(
-            owner,
-            decision_url,
-            action="propose_overturn",
-            resolution="Synthetic false positive.",
+    if sanction["kind"] != "none":
+        response(
+            patch(owner, decision_url, action="propose_overturn", resolution=resolution)
         )
-    )
-    assert patch(owner, decision_url, action="overturn").status_code == 409
-    response(patch(reviewer, decision_url, action="overturn"))
+        assert patch(owner, decision_url, action="overturn").status_code == 409
+        assert (
+            response(outside.get(API + "/wanted"))["items"][0]["disqualified"]
+            is disqualified
+        )
+    response(patch(reviewer, decision_url, action="overturn", resolution=resolution))
     assert response(outside.get(API + "/standings"))["items"][0] == {
         "rank": 1,
         "name": "Alpha",
         "score": 100,
     }
     assert response(app.test_client().get("/api/v1/scoreboard"))[0]["name"] == "Alpha"
-    assert response(outside.get(API + "/wanted"))["items"][0]["status"] == "overturned"
-    assert "Synthetic appeal details." not in str(
-        response(outside.get(API + "/wanted"))
-    )
-    assert response(affected.get(LOCKED + "/restriction"))["restricted"]
-    assert (
-        mutate(
-            affected,
-            attempt_path,
-            {"submission": "synthetic-attempt", "command_key": "after-appeal"},
-        ).status_code
-        == 423
-    )
+    overturned = response(outside.get(API + "/wanted"))["items"][0]
+    assert overturned["status"] == overturned["appeal_status"] == "overturned"
+    assert overturned["disqualified"] is False
+    assert "Synthetic appeal details." not in str(overturned)
+    assert response(affected.get(LOCKED + "/restriction"))["restricted"] is restricted
+    if restricted:
+        assert (
+            mutate(
+                affected,
+                attempt_path,
+                {"submission": "synthetic-attempt", "command_key": "after-appeal"},
+            ).status_code
+            == 423
+        )
     with app.app_context():
         assert Appeal.query.one().resolution == "Synthetic false positive."
         assert Decision.query.one().overturned

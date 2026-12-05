@@ -180,7 +180,7 @@ def rules():
     )
 
 
-def published_records():
+def published_records(*, include_disqualification=False):
     from CTFd.utils import get_config
 
     end = get_config("end")
@@ -212,19 +212,30 @@ def published_records():
     )
     records = [service.public_record(row) for row in rows]
     active = (
-        {
-            decision_id
-            for (decision_id,) in FairPlayReview.query.with_entities(
-                FairPlayReview.decision_id
-            ).filter(
+        dict(
+            FairPlayReview.query.with_entities(
+                FairPlayReview.decision_id,
+                db.and_(
+                    FairPlayReview.kind == "disqualify",
+                    FairPlayReview.reviewer_id != FairPlayReview.proposer_id,
+                ),
+            )
+            .filter(
                 FairPlayReview.decision_id.in_([row.id for row in rows]),
                 FairPlayReview.active.is_(True),
             )
-        }
+            .all()
+        )
         if event_enabled
-        else set()
+        else {}
     )
-    for item in records:
+    for row, item in zip(rows, records):
+        if include_disqualification:
+            item["disqualified"] = (
+                not row.overturned
+                and row.appeal_status != "overturned"
+                and active.get(row.id) is True
+            )
         if event_enabled:
             item["challenge"] = None
             appeal_status = item["appeal_status"]

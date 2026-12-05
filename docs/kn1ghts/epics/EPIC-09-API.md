@@ -26,7 +26,7 @@ GET `/api/v1/kn1ghts/staff/standings` requires an active CTFd administrator and 
 
 ## Wanted and appeals
 
-GET `/api/v1/kn1ghts/wanted?limit=25&cursor=...` returns the same pagination fields and these public rows:
+GET `/api/v1/kn1ghts/wanted?limit=25&cursor=...` returns HTTP 200 with `{"success":true,"data":{"items":[...],"next_cursor":null}}`. The limit is 1–50. Pass the opaque `next_cursor` to fetch the next page. The cursor is null on the last page and a changed list returns HTTP 409 `stale_cursor`. Each item contains exactly these fields:
 
 ```json
 {
@@ -34,11 +34,12 @@ GET `/api/v1/kn1ghts/wanted?limit=25&cursor=...` returns the same pagination fie
   "team": "Training Team",
   "status": "upheld",
   "appeal_status": "under_appeal",
+  "disqualified": true,
   "summary": "Reviewed competition rules decision."
 }
 ```
 
-Status is `published`, `upheld`, or `overturned`. Appeal status is `none`, `under_appeal`, `upheld`, or `overturned`. Public readers receive only reviewed disclosures and generic correction text for overturned outcomes. Public summaries withhold private labels. Use GET `/api/v1/locked/records/mine` to display the signed-in team's own appeal eligibility, then POST `/api/v1/locked/records/{id}/appeal` with `{"statement":"Synthetic appeal details."}`. Keep the existing Locked authentication, CSRF, and strict team ownership. A pending or already-resolved case can only have one appeal. Public disclosures and new appeals expire at the configured Locked retention boundary. Review and reversal are audited using Locked events.
+Status is `published`, `upheld`, or `overturned`. Appeal status is `none`, `under_appeal`, `upheld`, or `overturned`. `disqualified` is a required JSON boolean. It is true only when this public case has a currently effective disqualification approved by a reviewer other than the proposer. It is false for points penalties, temporary submission restrictions, reviewed disclosures without a sanction, overturned or reversed disqualifications, and any case without an effective reviewed disqualification. A pending appeal leaves the boolean true while the disqualification remains active. It becomes false when an approved reversal reinstates the team. Public readers receive only reviewed disclosures and generic correction text for overturned outcomes. Public summaries withhold private labels. Use GET `/api/v1/locked/records/mine` to display the signed-in team's own appeal eligibility, then POST `/api/v1/locked/records/{id}/appeal` with `{"statement":"Synthetic appeal details."}`. Keep the existing Locked authentication, CSRF, and strict team ownership. A pending or already-resolved case can only have one appeal. Public disclosures and new appeals expire at the configured Locked retention boundary. Review and reversal are audited using Locked events.
 
 ## Staff review
 
