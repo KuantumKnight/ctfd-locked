@@ -66,7 +66,7 @@ class CachingSessionInterface(SessionInterface):
         self.permanent = permanent
 
     def open_session(self, app, request):
-        sid = request.cookies.get(app.session_cookie_name)
+        sid = request.cookies.get(self.get_cookie_name(app))
         if not sid:
             sid = self._generate_sid()
             return self.session_class(sid=sid, permanent=self.permanent)
@@ -91,14 +91,20 @@ class CachingSessionInterface(SessionInterface):
         return self.session_class(sid=sid, permanent=self.permanent)
 
     def save_session(self, app, session, response):
+        response.vary.add("Cookie")
         domain = self.get_cookie_domain(app)
         path = self.get_cookie_path(app)
 
         if not session:
             if session.modified:
-                cache.delete(self.key_prefix + session.sid)
+                if session.sid is not None:
+                    cache.delete(self.key_prefix + session.sid)
                 response.delete_cookie(
-                    app.session_cookie_name, domain=domain, path=path
+                    self.get_cookie_name(app),
+                    domain=domain,
+                    path=path,
+                    secure=self.get_cookie_secure(app),
+                    samesite=self.get_cookie_samesite(app),
                 )
             return
 
@@ -119,12 +125,12 @@ class CachingSessionInterface(SessionInterface):
             )
 
             if self.use_signer:
-                session_id = sign(want_bytes(session.sid))
+                session_id = sign(want_bytes(session.sid)).decode("ascii")
             else:
                 session_id = session.sid
 
             response.set_cookie(
-                app.session_cookie_name,
+                self.get_cookie_name(app),
                 session_id,
                 expires=expires,
                 httponly=httponly,
