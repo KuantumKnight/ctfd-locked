@@ -1,6 +1,6 @@
 // Start fair-play-preview.py before running this test.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const { api, origin, json, post, snapshot } = require("./progression-live.cjs");
 
 const locked = "/api/v1/locked";
@@ -490,9 +490,7 @@ async function lifecycle(browser, pages) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     const widths = [1440, 768, 375];
     const session = await browser.newPage();

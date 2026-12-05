@@ -66,8 +66,7 @@ export function mountStandings(
         metadata.append(node("span", "Snapshot "), time);
       }
       const table = node("table");
-      if (native)
-        table.className = "table table-striped align-middle text-break";
+      if (native) table.className = "table table-striped align-middle";
       const caption = node(
         "caption",
         staff ? "Live staff rankings" : "Public team rankings",
@@ -76,16 +75,23 @@ export function mountStandings(
       for (const label of ["Rank", "Team", "Score"]) {
         const header = node("th", label);
         header.scope = "col";
+        if (native && label !== "Team") header.className = "text-nowrap";
         heading.append(header);
       }
       const body = table.createTBody();
       for (const item of rows) {
         const row = body.insertRow();
-        row.insertCell().textContent = item.rank;
+        const rank = row.insertCell();
+        rank.textContent = item.rank;
         const team = node("th", item.name);
         team.scope = "row";
         row.append(team);
-        row.insertCell().textContent = item.score;
+        const score = row.insertCell();
+        score.textContent = item.score;
+        if (native) {
+          rank.className = score.className = "text-nowrap";
+          team.className = "text-break";
+        }
       }
       table.prepend(caption);
       container.replaceChildren(metadata);

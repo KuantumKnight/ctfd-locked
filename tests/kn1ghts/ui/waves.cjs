@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const {
   entry,
   origin,
@@ -129,9 +129,7 @@ const readStatus = (page, route) =>
 async function run() {
   const markup = render("waves");
   const participant = render("dossier");
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     for (const width of [1440, 375]) {
       const fixture = createFixture();

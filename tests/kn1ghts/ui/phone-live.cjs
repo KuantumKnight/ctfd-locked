@@ -1,7 +1,9 @@
 // Run on a fresh loopback CTFd instance with EPIC-07 migrations.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { chromium, request } = require("playwright");
+const { request } = require("playwright");
+const { launch } = require("./browser.cjs");
+const { watchPublicSurface } = require("./public-surface.cjs");
 const {
   api,
   origin,
@@ -379,8 +381,15 @@ async function verifyWidth(browser, password, width) {
       (await json(other, inboxPath)).items.some((item) => item.title === title),
       false,
     );
+    const assertOtherSurface = watchPublicSurface(other, origin);
     await other.goto(room + "#phone/inbox");
     await pane(other).getByText("No agency messages.").waitFor();
+    assert(
+      await assertOtherSurface({
+        "announcement title": title,
+        "announcement body": "Meet at the dossier desk.",
+      }),
+    );
     const before = await json(agent, inboxPath);
     assert.equal(
       before.items.find((item) => item.id === created.id).revision,
@@ -433,9 +442,7 @@ async function verifyWidth(browser, password, width) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     const password = await setup(browser);
     for (const width of [1440, 768, 375])

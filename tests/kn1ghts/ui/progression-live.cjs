@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 
 const origin = process.env.KN1GHTS_ORIGIN || "http://127.0.0.1:8000";
 const api = "/api/v1/kn1ghts";
@@ -36,7 +36,10 @@ async function post(page, url, data, nonce) {
   return (await response.json()).data;
 }
 
-async function setup(browser) {
+async function setup(
+  browser,
+  { eventName = "KN1GHTS progression fixture" } = {},
+) {
   const page = await browser.newPage();
   await page.goto(origin + "/setup");
   assert.equal(new URL(page.url()).pathname, "/setup", "Use a fresh fixture");
@@ -44,7 +47,7 @@ async function setup(browser) {
   const nonce = await page.locator("input[name=nonce]").inputValue();
   const result = await page.request.post(origin + "/setup", {
     multipart: {
-      ctf_name: "KN1GHTS progression fixture",
+      ctf_name: eventName,
       ctf_description: "Synthetic acceptance",
       user_mode: "teams",
       name: "preview-admin",
@@ -124,14 +127,41 @@ async function createMission(page, password, suffix, { publish = true } = {}) {
   return { slug, stages, mission, nonce };
 }
 
-async function enroll(page, teamName, teamPassword, join) {
+async function enroll(
+  page,
+  teamName,
+  teamPassword,
+  join,
+  { introduction = false } = {},
+) {
   const name = "agent-" + randomUUID().slice(0, 8);
   await page.goto(origin + "/register");
   await page.locator("input[name=name]").fill(name);
   await page.locator("input[name=email]").fill(name + "@example.test");
   await page.locator("input[name=password]").fill(randomUUID());
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Skip introduction" }).click();
+  if (introduction) {
+    await page
+      .locator("[data-director-line]")
+      .filter({ hasText: "You're in." })
+      .waitFor();
+    for (let checkpoint = 1; checkpoint <= 5; checkpoint++) {
+      await page.locator("[data-intro-next]:enabled").waitFor();
+      await page.locator("[data-briefing-heading]").focus();
+      const persisted = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(api + "/intro") && response.status() === 200,
+      );
+      await page.keyboard.press("Enter");
+      assert.equal(
+        (await (await persisted).json()).data.checkpoint,
+        checkpoint,
+      );
+    }
+    await page.getByRole("button", { name: "Continue to rules" }).click();
+  } else {
+    await page.getByRole("button", { name: "Skip introduction" }).click();
+  }
   await page.getByRole("button", { name: "I accept" }).click();
   await page.getByRole("heading", { name: "Detective room" }).waitFor();
   const route = join ? "/teams/join" : "/teams/new";
@@ -147,9 +177,7 @@ async function enroll(page, teamName, teamPassword, join) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
-  });
+  const browser = await launch();
   try {
     const password = await setup(browser);
     for (const width of [1440, 375]) {

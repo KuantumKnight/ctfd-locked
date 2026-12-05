@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { createHash, randomUUID } = require("node:crypto");
 const path = require("node:path");
-const { chromium } = require("playwright");
+const { launch } = require("./browser.cjs");
 const {
   origin,
   api,
@@ -184,8 +184,7 @@ async function connectAndSolve(page, mission, width) {
 }
 
 async function main() {
-  const browser = await chromium.launch({
-    executablePath: process.env.KN1GHTS_CHROMIUM || undefined,
+  const browser = await launch({
     ...(process.env.KN1GHTS_GATEWAY_LOOPBACK === "1" && {
       args: ["--host-resolver-rules=MAP *.challenges.localhost 127.0.0.1"],
     }),

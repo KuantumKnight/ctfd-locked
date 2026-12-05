@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 
 from cryptography.fernet import Fernet
 
@@ -15,6 +16,8 @@ from cryptography.fernet import Fernet
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8037)
+    parser.add_argument("--open", action="store_true", help="Start with the event open")
+    parser.add_argument("--artifacts", action="store_true")
     args = parser.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     os.environ["KN1GHTS_ENABLED"] = "true"
@@ -35,9 +38,11 @@ def main():
     real_now = config.now_utc
     opening = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(seconds=2)
     api.START_AT = policy.START_AT = config.START_AT = opening
-    config.now_utc = lambda: opening - timedelta(seconds=2)
+    if not args.open:
+        config.now_utc = lambda: opening - timedelta(seconds=2)
 
     with TemporaryDirectory(prefix="kn1ghts-completion-") as directory:
+        os.environ["LOCKED_ARTIFACT_ROOT"] = str(Path(directory, "artifacts"))
 
         class Preview(ServerConfig):
             SQLALCHEMY_DATABASE_URI = (
@@ -72,7 +77,24 @@ def main():
                 abort(404)
             return {"success": True}
 
-        app.run(host="127.0.0.1", port=args.port, debug=False, threaded=True)
+        stop = Event()
+
+        def generate_artifacts():
+            from CTFd.plugins.locked.worker import process_one
+
+            while not stop.wait(0.25):
+                with app.app_context():
+                    process_one(kinds=("artifact",))
+
+        worker = Thread(target=generate_artifacts, daemon=True)
+        if args.artifacts:
+            worker.start()
+        try:
+            app.run(host="127.0.0.1", port=args.port, debug=False, threaded=True)
+        finally:
+            stop.set()
+            if args.artifacts:
+                worker.join()
 
 
 if __name__ == "__main__":

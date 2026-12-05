@@ -1,0 +1,46 @@
+.kn-native-navbar .navbar-brand {
+  min-inline-size: 0;
+  max-inline-size: calc(100% - 4.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kn-native-navbar .navbar-brand img {
+  max-inline-size: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 1399.98px) {
+  .kn-native-navbar #base-navbars.show {
+    max-block-size: calc(100dvh - 4.5rem);
+    overflow-y: auto;
+  }
+
+  .kn-native-navbar #base-navbars :is(.nav-link, .dropdown-item) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  /* CTFd's labels use the original navbar's expansion breakpoints. */
+  .kn-native-navbar #base-navbars .nav-link :is(.d-md-none, .d-lg-none:not(i)) {
+    display: inline !important;
+  }
+
+  .kn-native-navbar #base-navbars .nav-link i.d-none {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1400px) {
+  .kn-native-navbar .navbar-brand {
+    max-inline-size: 23%;
+  }
+
+  .kn-native-navbar #base-navbars {
+    min-inline-size: 0;
+  }
+
+  .kn-native-navbar #base-navbars .nav-link {
+    overflow-wrap: anywhere;
+  }
+}
