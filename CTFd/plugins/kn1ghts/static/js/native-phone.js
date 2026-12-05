@@ -4,13 +4,21 @@
   if (!main) return;
   const base = new URL(".", document.currentScript.src);
   const scoreboard = main.querySelector("#scoreboard");
+  const challenges = main.querySelector("#challenge-window");
+  if (scoreboard || challenges) {
+    import(new URL("bootstrap.js", base))
+      .then(({ mountNativeEvent }) =>
+        mountNativeEvent(main, window.init?.urlRoot || "", Boolean(challenges)),
+      )
+      .catch(() => {});
+  }
   if (scoreboard) {
     import(new URL("standings.js", base))
       .then(({ mountNativeStandings }) => mountNativeStandings(scoreboard))
       .catch(() => {});
   }
   if (!window.init?.userId || !window.init.teamId) return;
-  if (scoreboard || main.querySelector("#challenge-window")) {
+  if (scoreboard || challenges) {
     import(new URL("outro.js", base))
       .then(({ mountNativeCompletion }) =>
         mountNativeCompletion(main, window.init.urlRoot || ""),

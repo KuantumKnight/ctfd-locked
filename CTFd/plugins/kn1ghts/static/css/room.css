@@ -210,3 +210,11 @@
 .kn-outro [data-summary-only] > div {
   grid-column: 1 / -1;
 }
+
+.room-event {
+  margin-block: 0 16px;
+}
+
+.room-event [data-room-event-label] {
+  font-weight: 700;
+}

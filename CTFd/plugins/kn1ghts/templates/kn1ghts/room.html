@@ -1,4 +1,9 @@
 <div class="room-main" data-room-shell hidden>
+  <div class="room-event" data-room-event hidden>
+    <p data-room-event-label role="status"></p>
+    <p data-event-restrictions hidden>Submissions and private challenge resources are closed. You can still review your completed dossiers.</p>
+    <button class="action" type="button" hidden>Refresh event status</button>
+  </div>
   {% if not authed() %}
   <p class="eyebrow room-preview">ROOM PREVIEW · NO LIVE CASES</p>
   {% endif %}

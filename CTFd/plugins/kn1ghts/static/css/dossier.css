@@ -235,3 +235,10 @@
     transition: none;
   }
 }
+
+.case-paper[data-case-state="completed"] .case-document-state {
+  width: fit-content;
+  padding: 4px 9px;
+  border: 1px solid currentColor;
+  color: #23503a;
+}
