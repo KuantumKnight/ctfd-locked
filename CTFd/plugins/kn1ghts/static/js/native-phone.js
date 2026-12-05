@@ -1,8 +1,15 @@
 // Loaded through the native CTFd plugin script registry.
 (() => {
   const main = document.querySelector('main[role="main"]');
-  if (!main || !window.init?.userId || !window.init.teamId) return;
+  if (!main) return;
   const base = new URL(".", document.currentScript.src);
+  const scoreboard = main.querySelector("#scoreboard");
+  if (scoreboard) {
+    import(new URL("standings.js", base))
+      .then(({ mountNativeStandings }) => mountNativeStandings(scoreboard))
+      .catch(() => {});
+  }
+  if (!window.init?.userId || !window.init.teamId) return;
   Promise.all([
     import(new URL("case-api.js", base)),
     import(new URL("notifications.js", base)),

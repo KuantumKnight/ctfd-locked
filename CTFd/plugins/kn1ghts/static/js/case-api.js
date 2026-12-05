@@ -1,8 +1,8 @@
 export async function caseRequest(
   path,
-  { signal, body, nonce, method = body ? "POST" : "GET" } = {},
+  { signal, body, nonce, method = body ? "POST" : "GET", urlRoot = "" } = {},
 ) {
-  const response = await fetch("/api/v1/kn1ghts/" + path, {
+  const response = await fetch(urlRoot + "/api/v1/kn1ghts/" + path, {
     method,
     body: body ? JSON.stringify(body) : undefined,
     headers: {

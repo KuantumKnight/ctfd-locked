@@ -1,0 +1,22 @@
+<section class="kn-public-panel room-panel" data-room-view="board" hidden>
+  <h1 tabindex="-1">Wanted board</h1>
+  <p>Reviewed Fair Play decisions and appeal updates.</p>
+  <div data-wanted-posters></div>
+  {% if authed() %}
+  <section class="kn-appeals" data-team-appeals data-nonce="{{ Session.nonce }}" aria-labelledby="team-appeal-heading">
+    <h2 id="team-appeal-heading">Your team’s appeals</h2>
+    <p>Appeals are available only for eligible decisions about your team.</p>
+    <button type="button" class="action" data-appeals-refresh disabled>Load your team’s records</button>
+    <p role="status" data-appeals-status tabindex="-1"></p>
+    <ul data-appeals-records hidden></ul>
+    <form data-appeals-form hidden>
+      <label for="team-appeal-record">Your team’s eligible decision</label>
+      <select id="team-appeal-record" name="record" required></select>
+      <label for="team-appeal-statement">Why should the decision be reviewed?</label>
+      <textarea id="team-appeal-statement" name="statement" rows="4" maxlength="5000" required></textarea>
+      <button class="action primary" type="submit">Submit appeal</button>
+    </form>
+  </section>
+  {% endif %}
+  <a class="action" href="#room" data-return>Back to room</a>
+</section>
