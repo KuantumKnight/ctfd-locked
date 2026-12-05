@@ -12,6 +12,21 @@ Decision: **No-go pending staging rehearsal and organizer approval.** Keep `KN1G
 | Restore and migration                       | MariaDB 10.11 rehearsal upgraded `kn_0008` through `kn_0010` with prior onboarding preferences and a native award intact. A separate database restored from a dump reproduced the cutoff snapshot, accepted solves, completion policy, outro state, and stop jobs. The app served matching native and immersive scores after retrying close. | Restore the candidate’s database, private stores, and matching keys together. Capture recovery time and verify grant revocation and runner reconciliation. |
 | Load                                        | The 100-team MariaDB fixture ran its sequential assignment and submission exercise in 40.26 seconds. The full-stack workflow records a separate concurrent workload and container samples.                                                                                                                                                   | Run production-equivalent clients and challenge workloads at the organizer’s expected peak and an agreed headroom level.                                   |
 
+## Measured single-host baseline
+
+The disposable Linux Compose run used 100 pre-seeded teams and a 16-client limit for the 6.912-second mixed window. The run completed without a workflow error. Rates use the shared mixed-window duration. Provisioning latency includes queueing and polling until the instance became ready.
+
+| Workflow                        | Completed | Completions/s |      p95 |
+| ------------------------------- | --------: | ------------: | -------: |
+| Native user registration        |         8 |         1.157 | 2,169 ms |
+| Authenticated artifact download |        95 |        13.744 |   234 ms |
+| Accepted submission             |        95 |        13.744 |   715 ms |
+| Instance provisioning           |         4 |         0.579 | 5,355 ms |
+
+Across the full smoke run, sampled peaks were 177% CPU and 230 MiB for CTFd, 34% and 110 MiB for MariaDB, 51% and 101 MiB for the worker, and 5% and 52 MiB for the runner service. Docker reports 100% CPU per fully occupied core. Sampling is too coarse to establish peaks for short-lived challenge containers. The separate three-instance startup sample reached 40.9 MiB aggregate memory and three processes. Registration and provision counts are small, and this run uses example images and one host.
+
+[Linux workflow with container and latency artifacts](https://github.com/Kn1ghts-Org/ctfd-locked/actions/runs/47480648905)
+
 ## Configuration and permission review
 
 - Record the candidate commit, image digests, migration head, host sizing, and available recovery image. Confirm the event window, final release set, freeze, rules revision, Fair Play reviewer assignments, retention, and approved challenge revisions.

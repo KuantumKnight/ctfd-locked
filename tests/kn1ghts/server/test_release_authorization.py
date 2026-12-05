@@ -57,7 +57,9 @@ def test_staff_and_runner_routes_reject_participant_sessions(event_app):
         ("/api/v1/locked/admin/", 403),
         ("/api/v1/locked/service/", 401),
     ):
-        routes = list(requests_for(app, lambda rule: rule.rule.startswith(prefix)))
+        routes = list(
+            requests_for(app, lambda rule, prefix=prefix: rule.rule.startswith(prefix))
+        )
         assert routes, prefix
         for method, path in routes:
             response = client.open(path, method=method, json={}, headers=headers)
