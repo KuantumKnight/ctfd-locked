@@ -6,6 +6,7 @@
   <p class="case-status" role="status" data-case-status></p>
   <div class="case-actions">
     <button type="button" class="action" data-refresh-cases>Refresh files</button>
+    <a class="action" data-open-outro href="#outro" hidden>View final report</a>
     <a class="action" href="{{ url_for('auth.login', next=url_for('kn1ghts.index', _anchor='missions')) }}" data-case-sign-in hidden>Sign in</a>
     <a class="action" href="{{ url_for('teams.private') }}" data-case-team hidden>Manage team</a>
   </div>

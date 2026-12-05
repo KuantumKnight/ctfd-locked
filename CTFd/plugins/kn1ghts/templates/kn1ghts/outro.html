@@ -1,0 +1,23 @@
+<section class="room-panel kn-outro" data-room-view="outro" data-outro
+  data-nonce="{{ Session.nonce }}" data-native-standings="{{ url_for('scoreboard.listing') }}" hidden>
+  <h1 tabindex="-1">Final report</h1>
+  <p data-outro-status role="status"></p>
+  <button class="action" data-outro-retry type="button" hidden>Refresh report</button>
+  <section data-outro-scene hidden aria-labelledby="director-outro">
+    <img data-outro-art src="{{ url_for('kn1ghts.static', filename='assets/director.svg') }}"
+      alt="" width="84" height="84" loading="lazy" />
+    <div>
+      <h2 id="director-outro">Director</h2>
+      <p data-outro-line aria-live="polite"></p>
+    </div>
+    <div class="actions">
+      <button class="action primary" data-outro-next type="button">Next</button>
+      <button class="action" data-outro-skip type="button">Skip closing scene</button>
+    </div>
+  </section>
+  <section data-outro-report hidden>
+    <h2>Completed missions</h2>
+    <ul data-outro-missions></ul>
+  </section>
+  <a class="action" data-outro-exit href="#standings">Back to standings</a>
+</section>

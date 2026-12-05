@@ -10,6 +10,13 @@
       .catch(() => {});
   }
   if (!window.init?.userId || !window.init.teamId) return;
+  if (scoreboard || main.querySelector("#challenge-window")) {
+    import(new URL("outro.js", base))
+      .then(({ mountNativeCompletion }) =>
+        mountNativeCompletion(main, window.init.urlRoot || ""),
+      )
+      .catch(() => {});
+  }
   Promise.all([
     import(new URL("case-api.js", base)),
     import(new URL("notifications.js", base)),

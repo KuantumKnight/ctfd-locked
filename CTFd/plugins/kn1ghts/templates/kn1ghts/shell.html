@@ -22,6 +22,7 @@
     {% if authed() and kn1ghts_onboarding|default(false) %}
     <link rel="stylesheet" href="{{ url_for('kn1ghts.static', filename='css/onboarding.css') }}" />
     <script type="module" src="{{ url_for('kn1ghts.static', filename='js/intro.js') }}"></script>
+    <script type="module" src="{{ url_for('kn1ghts.static', filename='js/outro.js') }}"></script>
     {% endif %}
   </head>
   <body>

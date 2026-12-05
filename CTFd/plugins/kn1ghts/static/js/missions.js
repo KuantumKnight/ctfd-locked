@@ -219,6 +219,7 @@ export function mountDossier(root) {
         throw new Error("Case unavailable");
       }
       content.replaceChildren(dossierContent(projected, openStage));
+      document.dispatchEvent(new Event("kn1ghts:progress"));
       return projected;
     },
     restoreStage(ref) {
