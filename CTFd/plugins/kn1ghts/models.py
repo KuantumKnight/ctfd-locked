@@ -14,6 +14,8 @@ class UserState(db.Model):
     intro_state = db.Column(db.String(20), nullable=False, default="not_started")
     checkpoint = db.Column(db.Integer, nullable=False, default=0)
     mode = db.Column(db.String(12), nullable=False, default="immersive")
+    outro_state = db.Column(db.String(20), nullable=False, default="not_started")
+    outro_checkpoint = db.Column(db.Integer, nullable=False, default=0)
 
 
 class RulesRevision(db.Model):
@@ -243,3 +245,13 @@ class AuthorAudit(db.Model):
     action = db.Column(db.String(16), nullable=False)
     details = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class CompletionPolicy(db.Model):
+    __tablename__ = "kn_completion_policy"
+
+    id = db.Column(db.Integer, primary_key=True)
+    version = db.Column(db.Integer, nullable=False)
+    requirement_set = db.Column(db.JSON, nullable=False)
+    final_release = db.Column(db.Boolean, nullable=False)
+    scene = db.Column(db.JSON)
