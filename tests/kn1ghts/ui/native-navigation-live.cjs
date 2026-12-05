@@ -192,7 +192,8 @@ async function checkAgency(page, staff, width, slug) {
     await snapshot(staff, engine + "-staff-" + width + ".png");
 }
 
-async function checkNativeTeams(page, width) {
+async function checkNativeTeams(context, width) {
+  const page = await context.newPage();
   await page.goto(origin + "/team");
   const heading = page.locator("#team-id");
   await heading.waitFor();
@@ -203,34 +204,39 @@ async function checkNativeTeams(page, width) {
   const teamId = await heading.getAttribute("team-id");
   if (width === 320) await snapshot(page, engine + "-native-team-320.png");
 
-  await page.goto(origin + "/teams");
-  const search = page.getByRole("button", {
+  const directory = await context.newPage();
+  await directory.goto(origin + "/teams");
+  const search = directory.getByRole("button", {
     name: "Search for matching teams",
   });
   await search.waitFor();
-  await assertFits(page, page.locator("main table"));
+  await assertFits(directory, directory.locator("main table"));
   if (width === 320) {
-    await page.locator('input[name="q"]').fill("Counterintelligence");
+    await directory.locator('input[name="q"]').fill("Counterintelligence");
     await search.focus();
-    await page.keyboard.press("Enter");
-    await page.waitForURL((url) => url.searchParams.has("q"));
-    await assertFits(page, page.locator("main table"));
-    await snapshot(page, engine + "-native-teams-320.png");
+    await directory.keyboard.press("Enter");
+    await directory.waitForURL((url) => url.searchParams.has("q"));
+    await assertFits(directory, directory.locator("main table"));
+    await snapshot(directory, engine + "-native-teams-320.png");
   }
-  await page.locator('main table a[href$="/teams/' + teamId + '"]').click();
-  await heading.waitFor();
-  await page.waitForFunction(
+  await directory
+    .locator('main table a[href$="/teams/' + teamId + '"]')
+    .click();
+  const publicHeading = directory.locator("#team-id");
+  await publicHeading.waitFor();
+  await directory.waitForFunction(
     () =>
       getComputedStyle(document.querySelector("#team-id")).overflowWrap ===
       "anywhere",
   );
-  assert.equal((await heading.textContent()).trim(), longTeam);
-  await assertFits(page, heading);
-  await assertFits(page, page.locator("body"));
-  await page.getByText("Solve history charts are unavailable.").waitFor();
+  assert.equal((await publicHeading.textContent()).trim(), longTeam);
+  await assertFits(directory, publicHeading);
+  await assertFits(directory, directory.locator("body"));
+  await directory.getByText("Solve history charts are unavailable.").waitFor();
 
-  await page.goto(origin + "/user");
-  await page.getByText("Solve history charts are unavailable.").waitFor();
+  const profile = await context.newPage();
+  await profile.goto(origin + "/user");
+  await profile.getByText("Solve history charts are unavailable.").waitFor();
 }
 
 async function main() {
@@ -284,19 +290,20 @@ async function main() {
           ),
         ),
       );
-      const profiles = await browser.newPage({
+      const profiles = await browser.newContext({
         viewport: { width, height: 820 },
         storageState,
         reducedMotion: "reduce",
       });
-      profiles.on("pageerror", (error) => {
+      const recordProfileError = (error) => {
         // The core profile modules initialize before the event plugin script.
         // Keep reporting their denied aggregate-history errors until the core
         // chart can be guarded before initialization.
         if (/this\.solves|reading '(data|map|count)'/.test(error.message))
           aggregateErrors.push(error.message);
         else recordError(error);
-      });
+      };
+      profiles.on("page", (tab) => tab.on("pageerror", recordProfileError));
       await checkNativeTeams(profiles, width);
       await profiles.close();
       await checkAgency(page, staff, width, slug);
