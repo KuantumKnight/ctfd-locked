@@ -192,6 +192,42 @@ async function checkAgency(page, staff, width, slug) {
     await snapshot(staff, engine + "-staff-" + width + ".png");
 }
 
+async function checkNativeTeams(page, width) {
+  await page.goto(origin + "/team");
+  const heading = page.locator("#team-id");
+  await heading.waitFor();
+  assert.equal((await heading.textContent()).trim(), longTeam);
+  await assertFits(page, heading);
+  await assertFits(page, page.locator("body"));
+  const teamId = await heading.getAttribute("team-id");
+  if (width === 320) await snapshot(page, engine + "-native-team-320.png");
+
+  await page.goto(origin + "/teams");
+  const search = page.getByRole("button", {
+    name: "Search for matching teams",
+  });
+  await search.waitFor();
+  await assertFits(page, page.locator("main table"));
+  if (width === 320) {
+    await page.locator('input[name="q"]').fill("Counterintelligence");
+    await search.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.searchParams.has("q"));
+    await assertFits(page, page.locator("main table"));
+    await snapshot(page, engine + "-native-teams-320.png");
+  }
+  await page.locator('main table a[href$="/teams/' + teamId + '"]').click();
+  await heading.waitFor();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("#team-id")).overflowWrap ===
+      "anywhere",
+  );
+  assert.equal((await heading.textContent()).trim(), longTeam);
+  await assertFits(page, heading);
+  await assertFits(page, page.locator("body"));
+}
+
 async function main() {
   const browser = await launch();
   try {
@@ -241,6 +277,7 @@ async function main() {
           ),
         ),
       );
+      await checkNativeTeams(page, width);
       await checkAgency(page, staff, width, slug);
       assert.deepEqual(errors, []);
       await page.close();

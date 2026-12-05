@@ -44,6 +44,13 @@
   }
   const main = document.querySelector('main[role="main"]');
   if (!main) return;
+  if (navbar && location.pathname === (window.init?.urlRoot || "") + "/teams") {
+    main.dataset.knNativeTeamDirectory = "";
+    const search = main.querySelector('form[method="GET"]');
+    const label = search?.querySelector('input[name="q"]')?.placeholder;
+    const submit = search?.querySelector('button[type="submit"]');
+    if (label && submit) submit.setAttribute("aria-label", label);
+  }
   const scoreboard = main.querySelector("#scoreboard");
   const challenges = main.querySelector("#challenge-window");
   if (scoreboard || challenges) {
