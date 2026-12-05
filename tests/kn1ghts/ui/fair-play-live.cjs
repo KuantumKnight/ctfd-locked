@@ -461,7 +461,7 @@ async function lifecycle(browser, pages) {
     await decision(reviewer, dq, "overturn");
     await page375.reload();
     await posters(page375)
-      .filter({ hasText: row.summary })
+      .filter({ hasText: row.team })
       .getByText("Correction", { exact: true })
       .waitFor();
     const corrected = (await json(publicPage, wanted)).items.find(
