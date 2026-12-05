@@ -59,7 +59,7 @@ async function setup(browser) {
   return password;
 }
 
-async function createMission(page, password, suffix) {
+async function createMission(page, password, suffix, { publish = true } = {}) {
   await page.goto(origin + "/login");
   await page.locator("input[name=name]").fill("preview-admin");
   await page.locator("input[name=password]").fill(password);
@@ -109,18 +109,19 @@ async function createMission(page, password, suffix) {
     },
     nonce,
   );
-  await post(
-    page,
-    api + "/staff/waves/" + mission.wave_id + "/command",
-    {
-      action: "publish",
-      expected_version: mission.version,
-      command_key: randomUUID(),
-      reason: "Synthetic progression fixture",
-    },
-    nonce,
-  );
-  return { slug, stages };
+  if (publish)
+    await post(
+      page,
+      api + "/staff/waves/" + mission.wave_id + "/command",
+      {
+        action: "publish",
+        expected_version: mission.version,
+        command_key: randomUUID(),
+        reason: "Synthetic progression fixture",
+      },
+      nonce,
+    );
+  return { slug, stages, mission, nonce };
 }
 
 async function enroll(page, teamName, teamPassword, join) {
@@ -289,7 +290,16 @@ async function main() {
   }
 }
 
-module.exports = { origin, api, snapshot, json, post, setup, enroll };
+module.exports = {
+  origin,
+  api,
+  snapshot,
+  json,
+  post,
+  setup,
+  enroll,
+  createMission,
+};
 
 if (require.main === module) {
   main().catch((error) => {
