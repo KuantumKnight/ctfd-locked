@@ -346,7 +346,7 @@ async function lifecycle(browser, page375) {
       .click();
     await posters(page375)
       .filter({ hasText: "Alpha Bureau" })
-      .getByText("Pending review")
+      .getByText("Pending review", { exact: true })
       .waitFor();
     await snapshot(page375, "wanted-pending-375.png");
     await decision(

@@ -44,11 +44,10 @@ export function publicList(
   async function load(append = false) {
     if (busy) return false;
     busy = true;
+    const focused = document.activeElement;
     refresh.disabled = more.disabled = true;
     results.setAttribute("aria-busy", "true");
     status.textContent = "Loading…";
-    const hadFocus =
-      document.activeElement === more || document.activeElement === refresh;
     let restarted = false;
     try {
       let data;
@@ -97,7 +96,12 @@ export function publicList(
       busy = false;
       refresh.disabled = more.disabled = false;
       results.setAttribute("aria-busy", "false");
-      if (hadFocus && document.activeElement === document.body) status.focus();
+      if (
+        [more, refresh].includes(focused) &&
+        document.activeElement === document.body
+      ) {
+        (focused.hidden ? status : focused).focus();
+      }
     }
   }
 
