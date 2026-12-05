@@ -45,6 +45,11 @@ def is_setup():
 
 
 def is_scoreboard_frozen():
+    from CTFd.plugins.kn1ghts.standings import current_snapshot, enabled
+
+    if enabled():
+        row = current_snapshot()
+        return row is not None and row.state in ("frozen", "final")
     freeze = get_config("freeze")
 
     if freeze:

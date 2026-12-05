@@ -1,15 +1,28 @@
 from collections import defaultdict
 
+from flask import current_app
+
 from CTFd.cache import cache
-from CTFd.models import Awards, Solves
+from CTFd.models import Awards, Solves, db
 from CTFd.utils import get_config
 from CTFd.utils.dates import isoformat, unix_time_to_utc
 from CTFd.utils.modes import generate_account_url
 from CTFd.utils.scores import get_standings
 
 
-@cache.memoize(timeout=60)
+@cache.memoize(
+    timeout=60, unless=lambda: current_app.config.get("KN1GHTS_EVENT_ENABLED")
+)
 def get_scoreboard_detail(count, bracket_id=None):
+    if current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        from CTFd.plugins.kn1ghts.standings import current_snapshot
+
+        snapshot = current_snapshot()
+        return scoreboard_detail(count, bracket_id, snapshot=snapshot, event=True)
+    return scoreboard_detail(count, bracket_id)
+
+
+def scoreboard_detail(count, bracket_id, *, snapshot=None, event=False):
     response = {}
 
     standings = get_standings(count=count, bracket_id=bracket_id)
@@ -21,7 +34,17 @@ def get_scoreboard_detail(count, bracket_id=None):
 
     freeze = get_config("freeze")
 
-    if freeze:
+    if snapshot is not None and snapshot.state in ("frozen", "final"):
+        from CTFd.plugins.kn1ghts.models import FairPlayReview
+
+        applied_awards = db.session.query(FairPlayReview.award_id).filter(
+            FairPlayReview.active.is_(True), FairPlayReview.award_id.is_not(None)
+        )
+        solves = solves.filter(Solves.date < snapshot.captured_at)
+        awards = awards.filter(
+            db.or_(Awards.date < snapshot.captured_at, Awards.id.in_(applied_awards))
+        )
+    elif freeze and not event:
         solves = solves.filter(Solves.date < unix_time_to_utc(freeze))
         awards = awards.filter(Awards.date < unix_time_to_utc(freeze))
 
@@ -37,7 +60,11 @@ def get_scoreboard_detail(count, bracket_id=None):
                 "account_id": solve.account_id,
                 "team_id": solve.team_id,
                 "user_id": solve.user_id,
-                "value": solve.challenge.value,
+                "value": (
+                    snapshot.values.get(str(solve.challenge_id), solve.challenge.value)
+                    if snapshot is not None and snapshot.state in ("frozen", "final")
+                    else solve.challenge.value
+                ),
                 "date": isoformat(solve.date),
             }
         )

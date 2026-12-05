@@ -418,9 +418,12 @@ def process_one(kinds=None):
 
 
 def maintenance():
+    from CTFd.plugins.kn1ghts.standings import current_snapshot, enabled
     from CTFd.plugins.kn1ghts.waves import process_due
 
     process_due()
+    if enabled():
+        current_snapshot()
     now = utcnow()
     heartbeat = State.query.get("worker_heartbeat")
     if not heartbeat:
@@ -497,6 +500,7 @@ def maintenance():
         Event.query.filter(
             ~Event.kind.like("decision.%"),
             ~Event.kind.like("incident.%"),
+            ~Event.kind.like("standings.%"),
             ~Event.kind.like("membership.%"),
             ~Event.kind.like("settings.%"),
             ~Event.kind.like("job.%"),
