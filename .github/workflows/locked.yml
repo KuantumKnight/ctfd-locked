@@ -96,7 +96,8 @@ jobs:
           for image in ctfd-locked-platform:ci ctfd-locked-runner:ci ctfd-locked-web:dev ctfd-locked-tcp:dev mariadb:10.11 redis:7-alpine nginx:stable; do
             report="trivy-${image//[:\/]/_}.json"
             printf '%s ' "$image" >> locked-image-digests.txt
-            docker image inspect "$image" --format '{{.Id}}' >> locked-image-digests.txt
+            docker image inspect "$image" \
+              --format '{{.Id}} {{.RepoDigests}}' >> locked-image-digests.txt
             if ! trivy image --no-progress --timeout 15m --scanners vuln \
               --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 0 \
               --format json --output "$report" "$image"; then

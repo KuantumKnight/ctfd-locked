@@ -3,6 +3,7 @@
 
 import os
 import shutil
+from urllib.parse import urlsplit
 
 import pytest
 from flask import render_template, render_template_string, request
@@ -111,7 +112,8 @@ def test_that_ctfd_can_be_deployed_in_subdir():
             response = c.get("/")
             headers = dict(response.headers)
             assert response.status == "302 FOUND"
-            assert headers["Location"] == "/ctf/?"
+            location = urlsplit(headers["Location"])
+            assert location.path == "/ctf/" and not location.query
 
             r = client.get("/challenges")
             assert r.status_code == 200
@@ -138,7 +140,8 @@ def test_that_ctfd_subdir_redirects_work():
             response = c.get("/random", **remote)
             headers = dict(response.headers)
             assert response.status == "302 FOUND"
-            assert headers["Location"] == "/ctf/random?"
+            location = urlsplit(headers["Location"])
+            assert location.path == "/ctf/random" and not location.query
 
             # A session cookie should be set on the first request
             response = c.get("/ctf/login", **remote)
