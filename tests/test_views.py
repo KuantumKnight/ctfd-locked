@@ -84,9 +84,7 @@ def test_page_requiring_auth():
         with app.test_client() as client:
             r = client.get("/this-is-a-route")
             assert r.status_code == 302
-            assert parse_qs(urlsplit(r.location).query)["next"] == [
-                "/this-is-a-route?"
-            ]
+            assert parse_qs(urlsplit(r.location).query)["next"] == ["/this-is-a-route?"]
 
         register_user(app)
         client = login_as_user(app)
