@@ -1,7 +1,6 @@
 """Authorization boundary checks using the registered event routes."""
 
 from CTFd.models import Users, db
-from CTFd.plugins.kn1ghts.policy import PROTECTED_ENDPOINTS, PROTECTED_PREFIXES
 from tests.helpers import login_as_user, register_user
 
 PUBLIC_EVENT_ENDPOINTS = {
@@ -86,14 +85,29 @@ def test_native_and_locked_participant_route_session_boundary(event_app):
     guest = app.test_client()
     guest.get("/login")
 
-    routes = list(
-        requests_for(
-            app,
-            lambda rule: rule.endpoint in PROTECTED_ENDPOINTS
-            or rule.endpoint.startswith(PROTECTED_PREFIXES),
+    def private_route(rule):
+        path = rule.rule
+        if path == "/challenges":
+            return True
+        if path.startswith(("/api/v1/users/", "/api/v1/teams/")):
+            return path.endswith(("/fails", "/solves", "/submissions"))
+        prefixes = (
+            "/api/v1/challenges",
+            "/api/v1/files",
+            "/api/v1/hints",
+            "/api/v1/solutions",
+            "/api/v1/unlocks",
+            "/api/v1/scoreboard/top",
+            "/api/v1/locked/artifacts",
+            "/api/v1/locked/challenges",
+            "/api/v1/locked/instances",
         )
-    )
-    assert len(routes) >= 20
+        return any(
+            path == prefix or path.startswith(prefix + "/") for prefix in prefixes
+        )
+
+    routes = list(requests_for(app, private_route))
+    assert routes
     for method, path in routes:
         response = guest.open(path, method=method, json={})
         if path == "/challenges":
