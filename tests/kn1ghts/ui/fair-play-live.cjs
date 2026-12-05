@@ -1,6 +1,4 @@
-// Start fair-play-preview.py before running this test. Use the default setting
-// for release acceptance. KN1GHTS_PREVIEW_DISQUALIFICATION=1 permits an
-// older backend and tests the visual state with an explicit fixture bit.
+// Start fair-play-preview.py before running this test.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { api, origin, json, post, snapshot } = require("./progression-live.cjs");
@@ -10,7 +8,6 @@ const wanted = api + "/wanted";
 const standings = api + "/standings";
 const board = origin + "/kn1ghts/#board";
 const staff = origin + "/kn1ghts/admin";
-const previewDQ = process.env.KN1GHTS_PREVIEW_DISQUALIFICATION === "1";
 
 const standingsTable = (page) => page.locator("[data-standings-table] table");
 const nativeTable = (page) => page.locator("[data-native-standings] table");
@@ -214,7 +211,8 @@ async function transition(page, action, label) {
   await panel.getByText(label + " confirmed.").waitFor();
 }
 
-async function lifecycle(browser, page375) {
+async function lifecycle(browser, pages) {
+  const page375 = pages.at(-1);
   const [owner, reviewer, affected, outside, publicPage] = await Promise.all(
     Array.from({ length: 5 }, () =>
       browser.newPage({
@@ -313,6 +311,11 @@ async function lifecycle(browser, page375) {
     );
     assert.equal(selfPublished.status(), 409);
     await decision(reviewer, points, "publish");
+    assert.equal(
+      (await json(publicPage, wanted)).items.find((item) => item.id === points)
+        .disqualified,
+      false,
+    );
     const scores = await json(publicPage, standings);
     assert.equal(scores.items[0].name, "Bravo Bureau");
     assert.deepEqual(scores.items[1], {
@@ -331,6 +334,12 @@ async function lifecycle(browser, page375) {
     await posters(page375)
       .filter({ hasText: "Reviewed disclosure only." })
       .waitFor();
+    assert.equal(
+      await posters(page375)
+        .filter({ hasText: "Alpha Bureau" })
+        .getAttribute("data-poster-state"),
+      "upheld",
+    );
     const forbidden = await outside.request.post(
       origin + locked + "/records/" + points + "/appeal",
       {
@@ -387,14 +396,7 @@ async function lifecycle(browser, page375) {
     const disclosure = await json(publicPage, wanted);
     const row = disclosure.items.find((item) => item.id === dq);
     assert.equal(row.status, "upheld");
-    if (previewDQ && row.disqualified !== true) {
-      await page375.route("**" + wanted + "?*", async (route) => {
-        const response = await route.fetch();
-        const data = await response.json();
-        data.data.items.find((item) => item.id === dq).disqualified = true;
-        await route.fulfill({ response, json: data });
-      });
-    } else assert.equal(row.disqualified, true);
+    assert.equal(row.disqualified, true);
     await page375
       .locator("[data-wanted-posters]")
       .getByRole("button", { name: "Refresh" })
@@ -427,7 +429,50 @@ async function lifecycle(browser, page375) {
         false,
       );
     }
-    await snapshot(page375, "wanted-reviewed-375.png");
+    for (const page of pages) {
+      await page.goto(board);
+      const card = posters(page).filter({ hasText: row.summary });
+      await card.getByText("Disqualification upheld").waitFor();
+      assert.equal(
+        await card.getAttribute("data-poster-state"),
+        "disqualified",
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await snapshot(
+        page,
+        "wanted-reviewed-" + page.viewportSize().width + ".png",
+      );
+    }
+    await appeal(outside, dq);
+    await posters(outside)
+      .filter({ hasText: row.summary })
+      .getByText("Pending review", { exact: true })
+      .waitFor();
+    await decision(
+      owner,
+      dq,
+      "propose_overturn",
+      "Synthetic follow-up cleared the team.",
+    );
+    await decision(reviewer, dq, "overturn");
+    await page375.reload();
+    await posters(page375)
+      .filter({ hasText: row.team })
+      .getByText("Correction", { exact: true })
+      .waitFor();
+    const corrected = (await json(publicPage, wanted)).items.find(
+      (item) => item.id === dq,
+    );
+    assert.equal(corrected.disqualified, false);
+    const reconciled = await json(publicPage, standings);
+    assert.deepEqual(reconciled.items, restored.items);
+    await page375.goto(origin + "/scoreboard");
+    await expectTable(nativeTable(page375), reconciled.items);
+    await snapshot(page375, "native-restored-375.png");
     await transition(reviewer, "unfreeze", "Standings released");
     assert.equal((await json(publicPage, standings)).state, "released");
     await transition(reviewer, "finalize", "Final standings");
@@ -468,7 +513,7 @@ async function main() {
       page.on("pageerror", (error) => errors.push(error.message));
     for (let index = 0; index < widths.length; index++)
       await compareModes(pages[index], widths[index], "live");
-    await lifecycle(browser, pages[2]);
+    await lifecycle(browser, pages);
     for (let index = 0; index < widths.length; index++)
       await compareModes(pages[index], widths[index], "final");
     assert.deepEqual(errors, []);
