@@ -60,6 +60,10 @@ function renderResources(content, data, nativeUrl) {
 }
 
 function failureLabel(error) {
+  if (error.code === "event_closed")
+    return "The competition has ended. Submissions are closed.";
+  if (error.code === "event_upcoming")
+    return "Submissions open when the competition begins.";
   if (error.status === 401)
     return "Your session expired. Sign in again to continue.";
   if (error.status === 404) return "This stage is unavailable.";
@@ -107,6 +111,15 @@ export function mountChallenge(
   let pendingKey;
   let busy = false;
   let retryOperation;
+  const ended = () =>
+    document.querySelector("[data-room-event]")?.dataset.eventState === "ended";
+
+  document.addEventListener("kn1ghts:event-state", () => {
+    if (ended() && active && !form.hidden) {
+      form.hidden = true;
+      status.textContent = "The competition has ended. Submissions are closed.";
+    }
+  });
 
   function clear() {
     active?.abort();
@@ -137,6 +150,11 @@ export function mountChallenge(
   function describeFailure(error) {
     status.textContent = failureLabel(error);
     login.hidden = error.status !== 401;
+    if (["event_closed", "event_upcoming"].includes(error.code)) {
+      if (error.code === "event_closed") form.hidden = true;
+      document.dispatchEvent(new Event("kn1ghts:event-refresh"));
+      return;
+    }
     if (
       [401, 403, 404].includes(error.status) &&
       error.outcome !== "ratelimited"
@@ -184,8 +202,12 @@ export function mountChallenge(
         : null;
       renderResources(resources, data, nativeUrl);
       locked.show(data, panel.dataset.nonce);
-      form.hidden = solved(stage.state);
-      status.textContent = form.hidden ? outcomes.already_solved : "";
+      form.hidden = solved(stage.state) || ended();
+      status.textContent = solved(stage.state)
+        ? outcomes.already_solved
+        : ended()
+          ? "The competition has ended. Submissions are closed."
+          : "";
     } catch (error) {
       if (active !== request) return;
       describeFailure(error);
@@ -254,7 +276,7 @@ export function mountChallenge(
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const ref = stage && stageReference(stage);
-    if (busy || !ref || !input.value.trim() || !active) return;
+    if (busy || ended() || !ref || !input.value.trim() || !active) return;
     const submission = input.value;
     input.value = "";
     const request = active;

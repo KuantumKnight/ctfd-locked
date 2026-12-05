@@ -130,6 +130,7 @@ export function mountOnboarding(
     if (destination && location.hash !== "#room") location.hash = "room";
     else if (destination)
       document.querySelector('[data-room-view="room"] h1')?.focus();
+    document.dispatchEvent(new Event("kn1ghts:agency-ready"));
   }
 
   function showIntro() {
@@ -194,6 +195,8 @@ export function mountOnboarding(
       }
     }
     if (viewer.rules_required) await showRules();
+    else if (location.hash === "#outro" && !enterWhenCleared)
+      dialog.close();
     else if (
       !enterWhenCleared &&
       viewer.mode === "native" &&
@@ -212,7 +215,10 @@ export function mountOnboarding(
       (viewer.mode === "native" && location.hash !== "#mode")
     )
       enter(enterWhenCleared);
-    else dialog.close();
+    else {
+      dialog.close();
+      document.dispatchEvent(new Event("kn1ghts:agency-ready"));
+    }
   }
 
   async function transition(action, target) {
