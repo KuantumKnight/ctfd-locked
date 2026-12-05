@@ -1,5 +1,4 @@
 import re
-from datetime import datetime, timezone
 from io import BytesIO
 from uuid import uuid4
 
@@ -7,7 +6,7 @@ from flask import Blueprint, current_app, g, jsonify, request, send_file, sessio
 from werkzeug.exceptions import HTTPException
 
 from CTFd.models import Teams, Users, db
-from CTFd.plugins.kn1ghts.config import START_AT
+from CTFd.plugins.kn1ghts.config import START_AT, attempt_denial, event_window
 from CTFd.plugins.kn1ghts.models import RulesAck
 from CTFd.plugins.kn1ghts.onboarding import (
     active_rules,
@@ -81,11 +80,10 @@ def iso_utc(timestamp):
 
 @api.get("/bootstrap")
 def bootstrap():
-    now = datetime.now(timezone.utc)
-    end = current_app.config["KN1GHTS_EVENT_END"]
-    state = "upcoming"
-    if now >= START_AT:
-        state = "ended" if end is not None and now >= end else "open"
+    from CTFd.plugins.kn1ghts.config import now_utc
+
+    now = now_utc()
+    state, end, closure = event_window(now, start=START_AT)
 
     data = {
         "event": {
@@ -94,6 +92,11 @@ def bootstrap():
             "end_at": iso_utc(end) if end is not None else None,
             "server_now": iso_utc(now),
             "state": state,
+            "close_status": "finalized"
+            if closure.closed_at
+            else "pending"
+            if state == "ended"
+            else "not_due",
         }
     }
     user = get_current_user()
@@ -464,6 +467,7 @@ def staff_preview():
 @api.post("/stages/<int:ref>/attempt")
 def stage_attempt(ref):
     from CTFd.api.v1.challenges import ChallengeAttempt
+    from CTFd.plugins.kn1ghts.policy import START_AT as policy_start
     from CTFd.plugins.kn1ghts.policy import participant_denial, require_stage
 
     user = get_current_user()
@@ -472,6 +476,9 @@ def stage_attempt(ref):
         return failure(*denied)
     if user.type == "admin":
         return failure(403, "staff_preview_required", "Use challenge preview as staff.")
+    window = attempt_denial(lock=True, start=policy_start)
+    if window:
+        return failure(*window)
     require_stage(ref, lock=True, user=user)
     return ChallengeAttempt().post(stage_ref=ref)
 
@@ -713,3 +720,101 @@ def wanted():
         for item in published_records()
     ]
     return standings_page(items)
+
+
+@api.route("/staff/completion", methods=["GET", "POST"])
+def staff_completion():
+    from CTFd.plugins.kn1ghts.completion import (
+        configuration_data,
+        configure_completion,
+        get_policy,
+    )
+
+    user = get_current_user()
+    if user.type != "admin" or user.banned:
+        return failure(403, "forbidden", "Staff access is required.")
+    if request.method == "GET":
+        return jsonify(success=True, data=configuration_data(get_policy()))
+    try:
+        result = configure_completion(g.kn1ghts_user_id, request.json)
+    except ValueError:
+        db.session.rollback()
+        return failure(
+            422,
+            "invalid_input",
+            "Supply a valid mission set, final-release gate and reason.",
+        )
+    if result is None:
+        return failure(
+            409, "version_conflict", "Refresh the completion policy and retry."
+        )
+    return jsonify(success=True, data=result)
+
+
+@api.route("/completion", methods=["GET", "POST"])
+def completion():
+    from CTFd.plugins.kn1ghts.completion import (
+        OUTRO_CHECKPOINTS,
+        advance_outro,
+        get_policy,
+        lock_completion_view,
+        project,
+    )
+    from CTFd.plugins.kn1ghts.policy import participant_denial
+
+    user = get_current_user()
+    if user.type == "admin":
+        return failure(
+            403, "forbidden", "Participant completion requires a team account."
+        )
+    denied = participant_denial(user)
+    if denied:
+        return failure(*denied)
+    if request.method == "GET":
+        return jsonify(
+            success=True, data=project(get_policy(), user.team_id, user_state(user.id))
+        )
+
+    data = request.json
+    action, checkpoint = data.get("action"), data.get("checkpoint")
+    if (
+        action not in ("checkpoint", "skip", "complete")
+        or type(data.get("expected_version")) is not int
+        or (
+            action == "checkpoint"
+            and (
+                type(checkpoint) is not int or not 0 <= checkpoint <= OUTRO_CHECKPOINTS
+            )
+        )
+    ):
+        return failure(
+            422,
+            "invalid_input",
+            "Supply an outro action and completion policy version.",
+        )
+    policy, user, team, denied = lock_completion_view(user)
+    if denied:
+        return failure(*denied)
+    if data["expected_version"] != policy.version:
+        return failure(409, "version_conflict", "Refresh completion and retry.")
+    state = user_state(user.id, lock=True)
+    db.session.flush()
+    result = project(policy, team.id, state, lock=True)
+    if not result["eligible"]:
+        db.session.rollback()
+        return failure(
+            403, "completion_required", "The required missions are not yet complete."
+        )
+    if not advance_outro(state, action, checkpoint):
+        db.session.rollback()
+        return failure(
+            409,
+            "checkpoint_conflict",
+            "Refresh completion and retry the next checkpoint.",
+        )
+    result.update(outro_state=state.outro_state, checkpoint=state.outro_checkpoint)
+    result["resume_outro"] = state.outro_state not in ("completed", "skipped")
+    if not result["resume_outro"]:
+        result["scene"] = None
+    db.session.commit()
+    return jsonify(success=True, data=result)

@@ -5,7 +5,7 @@ from CTFd.plugins import register_plugin_script
 from CTFd.plugins.kn1ghts.api import api
 from CTFd.plugins.kn1ghts.author_routes import author_api
 from CTFd.plugins.kn1ghts.config import configure
-from CTFd.plugins.kn1ghts.models import RulesRevision
+from CTFd.plugins.kn1ghts.models import CompletionPolicy, EventClosure, RulesRevision
 from CTFd.plugins.kn1ghts.onboarding import active_rules, publish_rules
 from CTFd.plugins.kn1ghts.policy import protect_participant_routes, protect_response
 from CTFd.plugins.kn1ghts.projections import shell
@@ -18,6 +18,22 @@ def load(app):
     if configure(app):
         app.config["KN1GHTS_EVENT_ENABLED"] = True
         upgrade(plugin_name="kn1ghts")
+        if (
+            db.engine.dialect.name == "sqlite"
+            and db.session.get(CompletionPolicy, 1) is None
+        ):
+            db.session.add(
+                CompletionPolicy(
+                    id=1, version=0, requirement_set=[], final_release=False
+                )
+            )
+            db.session.commit()
+        if (
+            db.engine.dialect.name == "sqlite"
+            and db.session.get(EventClosure, 1) is None
+        ):
+            db.session.add(EventClosure(id=1))
+            db.session.commit()
         if app.config.get("KN1GHTS_LOCAL_PREVIEW") is True and active_rules() is None:
             db.session.add(
                 RulesRevision(

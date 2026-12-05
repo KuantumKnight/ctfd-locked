@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from CTFd.models import Challenges, Solves, Users, db
 from CTFd.plugins.kn1ghts.author_manifest import manifest_digest
+from CTFd.plugins.kn1ghts.config import event_window
 from CTFd.plugins.kn1ghts.missions import MissionConflict, text
 from CTFd.plugins.kn1ghts.models import (
     ActiveStage,
@@ -196,6 +197,11 @@ def revoke_stages(wave, ids):
 
 
 def apply_command(wave_id, actor_id, action, key, version, reason, due=None):
+    phase, end, _ = event_window(lock=True)
+    if phase == "ended" or (
+        due is not None and end is not None and due >= end.replace(tzinfo=None)
+    ):
+        raise MissionConflict()
     lock_row(db.session, Wave.__table__, wave_id)
     wave = (
         Wave.query.filter_by(id=wave_id).populate_existing().with_for_update().first()
@@ -220,6 +226,8 @@ def apply_command(wave_id, actor_id, action, key, version, reason, due=None):
     if wave.version != version:
         raise MissionConflict()
     now = now_utc()
+    if event_window()[0] == "ended":
+        raise MissionConflict()
     if action == "schedule" and wave.status == "draft" and due > now:
         wave.status, wave.due_at, wave.scheduled_by = "scheduled", due, actor_id
         db.session.add(
@@ -273,6 +281,9 @@ def process_due():
     db.session.rollback()
     for wave_id, version in candidates:
         try:
+            if event_window(lock=True)[0] == "ended":
+                db.session.rollback()
+                return
             lock_row(db.session, Wave.__table__, wave_id)
             wave = Wave.query.filter_by(id=wave_id).with_for_update().first()
             job = (

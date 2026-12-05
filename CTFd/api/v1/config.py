@@ -37,8 +37,15 @@ configs_namespace.schema_model(
 )
 
 
-def protect_event_freeze(*keys):
-    if "freeze" in keys and current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+def protect_event_settings(*keys):
+    if not current_app.config.get("KN1GHTS_EVENT_ENABLED"):
+        return
+    if "end" in keys:
+        from CTFd.plugins.kn1ghts.config import event_window
+
+        if event_window(exclusive=True)[0] == "ended":
+            abort(409, "The KN1GHTS event cutoff has passed.")
+    if "freeze" in keys:
         from CTFd.plugins.kn1ghts.standings import current_snapshot
 
         if current_snapshot() is not None:
@@ -96,7 +103,7 @@ class ConfigList(Resource):
     )
     def post(self):
         req = request.get_json()
-        protect_event_freeze(req.get("key"))
+        protect_event_settings(req.get("key"))
         schema = ConfigSchema()
         response = schema.load(req)
 
@@ -124,7 +131,7 @@ class ConfigList(Resource):
         req = request.get_json()
         schema = ConfigSchema()
 
-        protect_event_freeze(*req)
+        protect_event_settings(*req)
         for key, value in req.items():
             response = schema.load({"key": key, "value": value})
             if response.errors:
@@ -169,7 +176,7 @@ class Config(Resource):
         },
     )
     def patch(self, config_key):
-        protect_event_freeze(config_key, request.get_json().get("key"))
+        protect_event_settings(config_key, request.get_json().get("key"))
         config = Configs.query.filter_by(key=config_key).first()
         data = request.get_json()
         if config:
@@ -201,7 +208,7 @@ class Config(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, config_key):
-        protect_event_freeze(config_key)
+        protect_event_settings(config_key)
         config = Configs.query.filter_by(key=config_key).first_or_404()
 
         db.session.delete(config)

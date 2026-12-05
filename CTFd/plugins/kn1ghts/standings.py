@@ -31,7 +31,7 @@ def enabled():
 
 def freeze_value():
     value = get_config("freeze")
-    return int(value) if value else None
+    return int(value) if value and int(value) > 0 else None
 
 
 def snapshot(session, freeze):
@@ -131,6 +131,13 @@ def ensure_snapshot(freeze):
 
 
 def current_snapshot():
+    if enabled():
+        from CTFd.plugins.kn1ghts.config import event_window
+        from CTFd.plugins.kn1ghts.jobs import FINAL_STANDINGS_KEY
+
+        _, _, closure = event_window()
+        if closure.closed_at is not None:
+            return snapshot(db.session, FINAL_STANDINGS_KEY)
     freeze = freeze_value()
     if freeze is None or now_utc() < datetime.utcfromtimestamp(freeze):
         return None
@@ -207,17 +214,27 @@ def standings_view(*, staff=False):
             rows = [
                 account for account in rows if account.account_id not in disqualified
             ]
+    state = row.state if row else "live"
+    if enabled():
+        from CTFd.plugins.kn1ghts.config import event_window
+
+        phase, _, closure = event_window()
+        if phase == "ended" and closure.closed_at is None:
+            state = "closing"
     return rows, {
         "snapshot_at": iso(row.captured_at) if frozen and not staff else iso(now_utc()),
         "frozen": frozen and not staff,
-        "state": row.state if row else "live",
+        "state": state,
         "version": row.version if row else None,
     }
 
 
 def publish_standings(action, version, reason, actor_id):
     from CTFd.cache import clear_standings
+    from CTFd.plugins.kn1ghts.config import event_window
 
+    if event_window(lock=True)[0] == "ended":
+        return None
     row = current_snapshot()
     if row is None:
         return None

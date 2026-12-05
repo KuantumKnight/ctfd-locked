@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy.dialects.mysql import MEDIUMBLOB
+from sqlalchemy.dialects.mysql import DATETIME, MEDIUMBLOB
 
 from CTFd.models import db
 
@@ -14,6 +14,8 @@ class UserState(db.Model):
     intro_state = db.Column(db.String(20), nullable=False, default="not_started")
     checkpoint = db.Column(db.Integer, nullable=False, default=0)
     mode = db.Column(db.String(12), nullable=False, default="immersive")
+    outro_state = db.Column(db.String(20), nullable=False, default="not_started")
+    outro_checkpoint = db.Column(db.Integer, nullable=False, default=0)
 
 
 class RulesRevision(db.Model):
@@ -270,3 +272,21 @@ class StandingsSnapshot(db.Model):
     version = db.Column(db.Integer, nullable=False)
     rows = db.Column(db.JSON, nullable=False)
     values = db.Column(db.JSON, nullable=False)
+
+
+class CompletionPolicy(db.Model):
+    __tablename__ = "kn_completion_policy"
+
+    id = db.Column(db.Integer, primary_key=True)
+    version = db.Column(db.Integer, nullable=False)
+    requirement_set = db.Column(db.JSON, nullable=False)
+    final_release = db.Column(db.Boolean, nullable=False)
+    scene = db.Column(db.JSON)
+
+
+class EventClosure(db.Model):
+    __tablename__ = "kn_event_closure"
+
+    id = db.Column(db.Integer, primary_key=True)
+    cutoff = db.Column(db.DateTime().with_variant(DATETIME(fsp=6), "mysql"))
+    closed_at = db.Column(db.DateTime().with_variant(DATETIME(fsp=6), "mysql"))

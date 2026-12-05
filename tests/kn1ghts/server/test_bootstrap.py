@@ -27,8 +27,9 @@ def app(monkeypatch):
     ],
 )
 def test_public_bootstrap(app, now, state):
-    with patch("CTFd.plugins.kn1ghts.api.datetime") as clock:
-        clock.now.return_value = datetime.fromisoformat(now)
+    with patch(
+        "CTFd.plugins.kn1ghts.config.now_utc", return_value=datetime.fromisoformat(now)
+    ):
         response = app.test_client().get(URL, query_string={"state": "open"})
     assert response.status_code == 200
     assert response.cache_control.no_store
@@ -41,6 +42,7 @@ def test_public_bootstrap(app, now, state):
                 "end_at": "2026-12-27T04:30:00Z",
                 "server_now": now,
                 "state": state,
+                "close_status": "pending" if state == "ended" else "not_due",
             }
         },
     }
@@ -58,6 +60,7 @@ def test_bootstrap_uses_native_session(app):
         "end_at",
         "server_now",
         "state",
+        "close_status",
     }
     assert response.json["data"]["viewer"] == {
         "authenticated": True,
